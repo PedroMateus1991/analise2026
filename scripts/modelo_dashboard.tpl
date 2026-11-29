@@ -109,6 +109,8 @@ details p,details li{color:var(--mut)}
 
     <div class="card" id="gConfl"></div>
 
+    <div class="card" id="gGatilho"></div>
+
     <div class="card" id="gTijolos"></div>
 
     <div class="card">
@@ -315,6 +317,7 @@ details p,details li{color:var(--mut)}
 <script id="toquesEmbutidos" type="application/json">/*__TOQUES__*/</script>
 <script id="janelasEmbutidas" type="application/json">/*__JANELAS__*/</script>
 <script id="marcadosEmbutidos" type="application/json">/*__MARCADOS__*/</script>
+<script id="gatilhoEmbutido" type="application/json">/*__GATILHO__*/</script>
 <script id="dadosEmbutidos" type="application/json">/*__DADOS__*/</script>
 <script>
 "use strict";
@@ -909,7 +912,7 @@ function parse(text){
   const L=(text||"").replace(/^﻿/,"").trim().split(/\r?\n/); if(L.length<2) return [];
   const h=L[0].split(";"), out=[];
   for(let i=1;i<L.length;i++){const p=L[i].split(";"),o={};
-    for(let j=0;j<h.length;j++){const k=h[j],v=p[j]===undefined?"":p[j];o[k]=TEXTG.has(k)?v:(v===""?NaN:parseFloat(v.replace(",",".")));}
+    for(let j=0;j<h.length;j++){const k=h[j],v=p[j]===undefined?"":p[j];o[k]=(TEXTG.has(k)||k.endsWith("_hora"))?v:(v===""?NaN:parseFloat(v.replace(",",".")));}
     out.push(o);}
   return out;
 }
@@ -1137,6 +1140,61 @@ function cardOp(titulo,c){
    <div class="sub">Cada coluna “≥ N” é a % de trades em que o preço chegou a N tijolos a favor (N × 115 pts) <b>antes</b> de o stop de 2 tijolos ser atingido. “Média” é o número médio de tijolos a favor antes do stop (máximo 10). “Stop antes de 1 tijolo” é a % que não andou nem 1 tijolo a favor.</div>
    ${rv?`<div class="sub" style="color:var(--ink);margin-top:4px">Exemplo: nas ${slowV.length} vendas em média lenta, ${pc(rv.p[2])} andaram ao menos 2 tijolos (230 pts) a favor, ${pc(rv.p[5])} chegaram a 5 tijolos (575 pts, o gain) e a média foi de ${f1(rv.av)} tijolos a favor.</div>`:""}
    <div class="scroll"><table><tr><th>Grupo</th><th>n</th>${th}<th>média</th><th>stop antes de 1 tijolo</th></tr>${rows}</table></div>${gainTab}`;
+})();
+
+// ------------------------------------------------------------ gatilho no Renko menor (15R / 20R)
+(function(){
+  let GT=[]; try{const d=JSON.parse(strip($("gatilhoEmbutido").textContent)); for(const k of Object.keys(d)) GT=GT.concat(parse(d[k]));}catch(e){}
+  const box=$("gGatilho");
+  if(!GT.length){box.hidden=true;return;}
+  const GR={todos:["Todos os toques",r=>true],V:["Só venda",r=>r.lado==="V"],C:["Só compra",r=>r.lado==="C"],
+    VL:["Venda em média lenta",r=>r.lado==="V"&&SLOW.has(r.media)],VL10:["Venda em média lenta, a partir das 10h",r=>r.lado==="V"&&SLOW.has(r.media)&&hh(r)>=10]};
+  const sel={g:"todos",k:15,w:30,s:"150",t:575};
+  const STP=["100","150","230","est"], GNS=[345,575,805];
+  const stNome=s=>s==="est"?"estrutural (além da extremidade do toque)":s+" pts";
+  const dias=rows=>{const d={};for(const r of rows) d[r.dia]=(d[r.dia]||0)+r.x; const v=Object.values(d); return [v.filter(x=>x>0).length,v.length];};
+  function resumo(rows,key){
+    const xs=rows.map(r=>({dia:r.dia,x:r[key]})).filter(r=>r.x===r.x); const n=xs.length; if(!n) return null;
+    const mu=xs.reduce((a,r)=>a+r.x,0)/n; const [p,nd]=dias(xs);
+    return {n,wr:xs.filter(r=>r.x>0).length/n,mu,tot:mu*n,pos:p,nd};
+  }
+  function render(){
+    const rows=GT.filter(GR[sel.g][1]); const nT=rows.length;
+    const kk=`g_${sel.k}_${sel.w}_`, key=`${kk}${sel.s}_${sel.t}`;
+    const trig=rows.filter(r=>r[kk+"hora"]!==""), base=resumo(rows.map(r=>({dia:r.dia,b:r.base_res})).map(r=>({dia:r.dia,x:r.b})),"x");
+    const sT=resumo(trig,key);
+    const pontoEq=(st=>{const S=st==="est"?null:+st; return S?pc(S/(S+sel.t)):"depende do stop";})(sel.s);
+    const cell=(k,s,t)=>{const r=resumo(trig.length?rows.filter(x=>x[`g_${k}_${sel.w}_hora`]!==""):[],`g_${k}_${sel.w}_${s}_${t}`); return r;};
+    let mat="";
+    for(const k of [15,20]){
+      mat+=`<div><b>${k}R (${k*5} pts por tijolo)</b><div class="scroll"><table><tr><th>stop \\ gain</th>${GNS.map(t=>`<th>${t}</th>`).join("")}</tr>`+STP.map(s=>`<tr><td>${s==="est"?"estrutural":s+" pts"}</td>`+GNS.map(t=>{
+        const r=cell(k,s,t); if(!r||r.n<8) return "<td>–</td>"; return `<td class="${r.mu>0?"pos":"neg"}" title="n=${r.n}, acerto ${pc(r.wr)}">${sg(r.mu)} <span class="sub">(${pc(r.wr)})</span></td>`;}).join("")+`</tr>`).join("")+`</table></div></div>`;
+    }
+    const ex=trig[0];
+    const exTxt=ex?`Exemplo real: ${dm(ex)}, o preço tocou a ${NOME[ex.media]} (nível ${f0(ex.nivel)}) às ${ex.hora}. Em vez de ${ex.lado==="V"?"vender":"comprar"} no toque, a regra espera o 1º tijolo ${ex.lado==="V"?"de baixa":"de alta"} do ${sel.k}R; ele fechou às ${ex[kk+"hora"]} em ${f0(ex[kk+"entrada"])}, e é aí que se entra (${ex.lado==="V"?"venda":"compra"}). O resultado desse trade com stop ${stNome(sel.s)} e gain ${sel.t} pts foi ${sg(ex[key])} pts.`:"";
+    const delta=(sT&&base)?`Comparando os mesmos ${nT} toques: entrar no toque (stop 230 / gain 575) dá ${sg(base.mu)} pts por trade em ${base.n} trades (total ${sg(base.tot)}); entrar pelo gatilho dá ${sg(sT.mu)} pts por trade em ${sT.n} trades (total ${sg(sT.tot)}).`:"";
+    box.innerHTML=`<h2>3c. Melhor momento de entrar: gatilho no Renko menor (15R ou 20R)</h2>
+     <div class="sub">A ideia: o 23R diz qual média foi tocada; o 15R ou 20R dá o gatilho. Depois do toque, espera-se o 1º tijolo a favor no gráfico menor e entra no fechamento dele, com stop e gain medidos a partir daí. Se a média for rompida por 2 tijolos de 23R antes do gatilho, o trade é descartado. As caixas fúcsia (vendas) e azuis (compras) do seu indicador ainda não entram nestas contas.</div>
+     <div class="row" style="margin-top:8px">
+      <label>Grupo<select id="gtG">${Object.entries(GR).map(([k,v])=>`<option value="${k}"${k===sel.g?" selected":""}>${v[0]}</option>`).join("")}</select></label>
+      <label>Renko do gatilho<select id="gtK"><option value="15">15R (75 pts)</option><option value="20">20R (100 pts)</option></select></label>
+      <label>Espera máxima<select id="gtW"><option value="10">10 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label>
+      <label>Stop<select id="gtS">${STP.map(s=>`<option value="${s}">${stNome(s)}</option>`).join("")}</select></label>
+      <label>Gain (pts)<select id="gtT">${GNS.map(t=>`<option value="${t}">${t}</option>`).join("")}</select></label>
+     </div>
+     ${sT?`<div class="kpis"><div class="kpi"><div class="l">Entrou (gatilho apareceu)</div><div class="v">${sT.n} de ${nT}</div><div class="s">${pc(sT.n/nT)} dos toques</div></div>
+       <div class="kpi"><div class="l">Acerto</div><div class="v">${pc(sT.wr)}</div><div class="s">equilíbrio ${pontoEq}</div></div>
+       <div class="kpi"><div class="l">Expectativa</div><div class="v ${sT.mu>0?"pos":"neg"}">${sg(sT.mu)} pts</div><div class="s">${rs(sT.mu)} por trade · total ${sg(sT.tot)}</div></div>
+       <div class="kpi"><div class="l">Dias positivos</div><div class="v">${sT.pos}/${sT.nd}</div><div class="s">${sT.nd<5?"poucos dias":""}</div></div></div>`:`<div class="sub">Poucos gatilhos nesta combinação.</div>`}
+     <p class="sub" style="color:var(--ink)">${delta}</p><p class="sub">${exTxt}</p>
+     <h3 style="font-size:14px;margin:10px 0 2px">Todas as combinações de stop × gain (expectativa em pts por trade e, entre parênteses, o acerto), para o grupo e a espera escolhidos</h3>
+     <div class="sub">Exemplo de leitura: na linha “150 pts” e coluna “575”, o stop é 150 pts (2 tijolos de 75) e o gain 575; a célula mostra quanto o método rendeu por trade e qual o acerto. Verde = positivo. Passe o mouse para ver o n.</div>
+     <div class="grid2">${mat}</div>
+     <div class="note">Resultado de 1 semana: use como hipótese. Gatilhos menores geram mais viradas falsas, e menos trades entram (alguns toques nunca dão gatilho). Quando houver mais semanas, o painel recalcula.</div>`;
+    $("gtG").value=sel.g; $("gtK").value=sel.k; $("gtW").value=sel.w; $("gtS").value=sel.s; $("gtT").value=sel.t;
+    for(const [id,k,num] of [["gtG","g",0],["gtK","k",1],["gtW","w",1],["gtS","s",0],["gtT","t",1]]) $(id).onchange=e=>{sel[k]=num?+e.target.value:e.target.value; render();};
+  }
+  render();
 })();
 
 // ------------------------------------------------------------ como ler

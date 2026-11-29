@@ -44,6 +44,10 @@ Só o 1º e o 2º sinal do episódio, fechamento atravessando 2 ou 3 médias, de
 
 Glossário com exemplos reais, desenhos explicativos, o melhor operacional e a melhor confluência (busca de até 3 filtros, ordenada pela expectativa conservadora), melhores confluências por payoff e por acerto, e quantos tijolos o preço anda a favor. Tudo é recalculado no navegador a partir dos CSVs de toques, então se atualiza sozinho a cada semana nova.
 
+## Gatilho no Renko menor
+
+`python -I scripts/gatilho.py --dias <d1,d2,...>` (depois de `toques.py`) reconstrói o 15R e o 20R, espera o 1º tijolo a favor depois de cada toque do 23R e simula stop (100/150/230/estrutural) e gain (345/575/805). O resultado aparece na seção 3c da aba Guia.
+
 ## Limitações
 
 - O histograma do MACD calculado difere cerca de 47 pts do Profit.
