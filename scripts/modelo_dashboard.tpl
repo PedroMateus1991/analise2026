@@ -107,6 +107,10 @@ details p,details li{color:var(--mut)}
 
     <div class="card" id="gMelhor"></div>
 
+    <div class="card" id="gComp"></div>
+
+    <div class="card" id="gTopo"></div>
+
     <div class="card" id="gConfl"></div>
 
     <div class="card" id="gGatilho"></div>
@@ -1124,6 +1128,66 @@ function cardOp(titulo,c){
    <div class="sub">Exemplo de leitura: na linha “4 ou mais juntas”, veja quantas vendas (n) tiveram pelo menos 4 outras linhas coladas no nível e qual foi o acerto.</div>${tb}
    <h3 style="font-size:14px;margin:14px 0 2px">Ranking das melhores combinações</h3>
    <div class="sub">“Piso conserv.” = expectativa menos 1 erro-padrão. Quanto mais combinações testadas, maior a chance de a melhor ser só sorte.</div>${tab}`;
+})();
+
+// ------------------------------------------------------------ regra do topo da zona (mais alta na venda, mais baixa na compra)
+(function(){
+  const box=$("gTopo"); if(!ev.length||!(ev[0].c_fill===ev[0].c_fill)){box.hidden=true;return;}
+  const cl={}; for(const r of all) (cl[r.cluster]=cl[r.cluster]||[]).push(r);
+  const posTop=[]; for(const k of Object.keys(cl)){const it=cl[k]; const v=it[0].lado==="V"; const t=it.reduce((a,b)=>(v?b.nivel>a.nivel:b.nivel<a.nivel)?b:a); posTop.push({r:t,fonte:it.length});}
+  const grupos=[["Todos os toques",r=>true],["Só venda",r=>r.lado==="V"],["Só compra",r=>r.lado==="C"],["Venda em média lenta, a partir das 10h",r=>r.lado==="V"&&SLOW.has(r.media)&&hh(r)>=10]];
+  const ex=(rows,key)=>rows.map(r=>({dia:r.dia,hora:r.hora,[key]:r[key]}));
+  const lin=(nome,fl)=>{
+    const base=st(ev.filter(fl)); const comZona=ev.filter(r=>fl(r)&&r.c_nivel!==r.nivel), exec=comZona.filter(r=>r.c_fill===1);
+    const ante=st(ev.filter(r=>fl(r)&&r.c_fill===1),"c_S2_T5"), nTot=ev.filter(fl).length;
+    const topoRows=posTop.map(x=>x.r).filter(fl), post=st(topoRows);
+    const c=(s)=>s.n?`<td>${s.n}</td><td>${pc(s.wr)}</td><td class="${s.mu>0?"pos":"neg"}">${sg(s.mu)}</td><td>${sg(s.mu*s.n)}</td>`:`<td>0</td><td>–</td><td>–</td><td>–</td>`;
+    return `<tr><td style="white-space:normal">${nome}</td>${c(base)}<td>${comZona.length}</td><td>${exec.length}</td>${c(ante)}${c(post)}</tr>`;
+  };
+  const ve=st(ev.filter(r=>r.lado==="V")), va=st(ev.filter(r=>r.lado==="V"&&r.c_fill===1),"c_S2_T5"), vp=st(posTop.map(x=>x.r).filter(r=>r.lado==="V"));
+  box.innerHTML=`<h2>3d. Regra do topo da zona: com várias médias, vender na mais alta e comprar na mais baixa</h2>
+   <div class="sub">Ideia: quando várias médias ficam coladas, a venda sai na <b>mais alta</b> delas (melhor preço) e a compra na <b>mais baixa</b>. Há duas leituras, e a diferença entre elas é o ponto mais importante:</div>
+   <ul class="sub" style="margin:6px 0 6px 18px;padding:0">
+    <li><b>Realista (sem olhar o futuro):</b> no 1º toque, deixa uma ordem limite na média mais alta que esteja a até 1 tijolo (115 pts) acima do nível tocado (na compra, a mais baixa até 1 tijolo abaixo). Ela só executa se o preço chegar lá em 30 min sem antes se afastar 2 tijolos; do contrário a ordem não executa e não há trade.</li>
+    <li><b>Com antevisão (só para comparar):</b> escolhe, em cada movimento, a mais alta (venda) ou a mais baixa (compra) <i>que o preço de fato tocou</i>. Isso é impossível de saber na hora: serve para mostrar o teto do que a regra poderia render.</li></ul>
+   <p class="sub" style="color:var(--ink)">Exemplo real nas vendas: entrar no 1º toque deu ${sg(ve.mu)} pts por trade (${ve.n} trades); a regra realista deu ${sg(va.mu)} pts por trade em ${va.n} trades executados; escolhendo o topo com antevisão daria ${sg(vp.mu)} pts por trade.</p>
+   <div class="scroll"><table><tr><th rowspan="2">Grupo</th><th colspan="4">Entrar no 1º toque</th><th colspan="2">Ordem no topo</th><th colspan="4">Realista (topo da zona)</th><th colspan="4">Com antevisão</th></tr>
+   <tr><th>n</th><th>acerto</th><th>exp.</th><th>total</th><th>havia zona acima</th><th>executou</th><th>n</th><th>acerto</th><th>exp.</th><th>total</th><th>n</th><th>acerto</th><th>exp.</th><th>total</th></tr>
+   ${grupos.map(([n,f])=>lin(n,f)).join("")}</table></div>
+   <div class="note">Como ler: “exp.” é pts por trade (stop 230 / gain 575) e “total” é a soma de pontos. Se a regra realista tem exp. maior mas total menor, ela escolhe melhores entradas, porém perde trades que não executam. Resultados de 1 semana; o painel recalcula com mais semanas.</div>`;
+})();
+
+// ------------------------------------------------------------ comparar uma media (padrao: MME 29)
+(function(){
+  const box=$("gComp"); let M="E29";
+  const linha=(nome,rows)=>{const s=st(rows); if(!s.n) return `<tr><td>${nome}</td><td>0</td><td>–</td><td>–</td><td>–</td></tr>`;
+    return `<tr><td>${nome}</td><td>${s.n}</td><td>${pc(s.wr)}</td><td class="${s.mu>0?"pos":"neg"}">${sg(s.mu)}</td><td>${s.pos}/${s.nd}</td></tr>`;};
+  function render(){
+    const nm=NOME[M], V=r=>r.lado==="V", C=r=>r.lado==="C", H=r=>hh(r)>=10;
+    const dela=ev.filter(r=>r.media===M), todas=all.filter(r=>r.media===M), seg=all.filter(r=>r.media===M&&r.cl_ordem>1);
+    const recBase=melhor?melhor.rows:[], recMais=ev.filter(r=>V(r)&&H(r)&&(SLOW.has(r.media)||r.media===M));
+    const sM=st(dela.filter(V)), sMs=st(seg.filter(V)), s42=st(ev.filter(r=>r.media==="E42"&&V(r)));
+    const rk=Object.keys(NOME).map(k=>({k,s:st(ev.filter(r=>r.media===k&&V(r)))})).filter(x=>x.s.n>=4).sort((a,b)=>b.s.mu-a.s.mu);
+    const pos=rk.findIndex(x=>x.k===M)+1;
+    const veredito=!sM.n?"Sem toques suficientes.":
+      `Como 1º toque do movimento na venda, a ${nm} teve ${sM.n} trades, ${pc(sM.wr)} de acerto e ${sg(sM.mu)} pts por trade${sM.n<10?" (poucos trades: pode ser sorte)":""}. `+
+      (sMs.n?`Mas ela costuma ser tocada <b>depois</b> de outra média na mesma subida: nessas ${sMs.n} vendas (toque que não é o 1º do movimento) o acerto foi ${pc(sMs.wr)} e ${sg(sMs.mu)} pts por trade. Esses trades não são independentes do 1º toque, então ela funciona mais como <b>reforço/entrada alternativa</b> do que como entrada principal. `:"")+
+      (s42.n?`Para comparar, a MME 42 (23R) na venda: ${s42.n} trades, ${pc(s42.wr)}, ${sg(s42.mu)} pts. `:"")+
+      (recBase.length&&recMais.length?`Acrescentando a ${nm} ao operacional recomendado (venda + média lenta + a partir das 10h): de ${recBase.length} trades, ${pc(st(recBase).wr)} e ${sg(st(recBase).mu)} pts para ${recMais.length} trades, ${pc(st(recMais).wr)} e ${sg(st(recMais).mu)} pts por trade — ${st(recMais).mu>=st(recBase).mu?"melhora ou mantém":"piora"} a expectativa.`:"");
+    box.innerHTML=`<h2>3a. Comparar uma média: quanto a ${nm} é eficiente?</h2>
+     <div class="sub">Escolha a média. Cada linha mostra n, acerto, expectativa (pts por trade, stop 230 / gain 575) e dias positivos. “1º toque” conta só o primeiro toque do movimento; “toque que não é o 1º” são os toques da mesma subida depois que outra média já foi tocada.</div>
+     <div class="row" style="margin-top:6px"><label>Média<select id="cmpM">${Object.keys(NOME).map(k=>`<option value="${k}"${k===M?" selected":""}>${NOME[k]}</option>`).join("")}</select></label></div>
+     <p style="margin:8px 0" class="sub"><span style="color:var(--ink)">${veredito}</span></p>
+     <div class="scroll"><table><tr><th>${nm}</th><th>n</th><th>acerto</th><th>exp. pts</th><th>dias+</th></tr>
+      ${linha("1º toque · venda",dela.filter(V))}${linha("1º toque · venda, a partir das 10h",dela.filter(r=>V(r)&&H(r)))}${linha("1º toque · compra",dela.filter(C))}
+      ${linha("toque que não é o 1º · venda",seg.filter(V))}${linha("toque que não é o 1º · compra",seg.filter(C))}${linha("todos os toques · venda (conta repetida)",todas.filter(V))}
+      ${linha("1º toque · venda, com 2+ médias coladas",dela.filter(r=>V(r)&&r.prox60>=2))}</table></div>
+     <h3 style="font-size:14px;margin:10px 0 2px">Posição no ranking de vendas (1º toque, 4+ trades)</h3>
+     <div class="sub">${pos?`A ${nm} ficou em ${pos}º de ${rk.length} médias.`:`A ${nm} tem menos de 4 trades de venda como 1º toque e não entra no ranking.`} Exemplo de leitura: ranking ordenado pela expectativa em pts por trade.</div>
+     <div class="scroll"><table><tr><th>#</th><th>Média</th><th>n</th><th>acerto</th><th>exp. pts</th></tr>${rk.map((x,i)=>`<tr${x.k===M?' style="font-weight:700"':""}><td>${i+1}</td><td>${NOME[x.k]}</td><td>${x.s.n}</td><td>${pc(x.s.wr)}</td><td class="${x.s.mu>0?"pos":"neg"}">${sg(x.s.mu)}</td></tr>`).join("")}</table></div>`;
+    $("cmpM").onchange=e=>{M=e.target.value;render();};
+  }
+  render();
 })();
 
 // ------------------------------------------------------------ melhores confluencias: payoff e acerto

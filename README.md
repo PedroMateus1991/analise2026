@@ -48,6 +48,10 @@ Glossário com exemplos reais, desenhos explicativos, o melhor operacional e a m
 
 `python -I scripts/gatilho.py --dias <d1,d2,...>` (depois de `toques.py`) reconstrói o 15R e o 20R, espera o 1º tijolo a favor depois de cada toque do 23R e simula stop (100/150/230/estrutural) e gain (345/575/805). O resultado aparece na seção 3c da aba Guia.
 
+## Regra do topo da zona e comparacao de media
+
+`toques.py` grava `c_nivel`, `c_fill` e `c_S*_T*`: ordem limite na media mais alta (venda) ou mais baixa (compra) a ate 1 tijolo do nivel tocado, executada so se o preco chegar la em 30 min sem se afastar 2 tijolos. A aba Guia compara essa regra realista com a escolha com antevisao (secao 3d) e traz um comparador de media, padrao MME 29 (secao 3a).
+
 ## Limitações
 
 - O histograma do MACD calculado difere cerca de 47 pts do Profit.

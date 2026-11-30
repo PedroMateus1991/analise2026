@@ -335,6 +335,27 @@ def main():
                              vwap_s_alin=("" if nan_(vs) else int(((Lv - vs) * sgn) > 0)),
                              prox60=prox60, prox115=prox115, ctx42=ctx["R42"], ctx98=ctx["R98"],
                              scalp4=sc, scalpD=sc_d)
+                # regra do topo da zona: com varias medias coladas, venda na MAIS ALTA e compra na MAIS BAIXA
+                # (dentro de 1 tijolo do nivel tocado); a ordem so executa se o preco chegar la em 30 min
+                # sem antes se afastar 2 tijolos do nivel tocado.
+                cand = [lvl[y][k] for y in NOMES if y != n and not np.isnan(lvl[y][k]) and
+                        ((lado == "V" and Lv < lvl[y][k] <= Lv + Z) or (lado == "C" and Lv - Z <= lvl[y][k] < Lv))]
+                resC, fillC, nivC = resA, 1, int(round(Lv))
+                if cand:
+                    L2 = max(cand) if lado == "V" else min(cand)
+                    nivC = int(round(L2))
+                    jf = int(np.searchsorted(ts, t_touch + 1800, "right"))
+                    sg_ = ps[j:max(jf, j + 2)]
+                    hit = np.nonzero(sg_ >= L2)[0] if lado == "V" else np.nonzero(sg_ <= L2)[0]
+                    away = np.nonzero(sg_ <= Lv - 2 * Z)[0] if lado == "V" else np.nonzero(sg_ >= Lv + 2 * Z)[0]
+                    if len(hit) and (not len(away) or hit[0] < away[0]) and jend - (j + int(hit[0])) > 1:
+                        resC = grade_resultados(ps[j + int(hit[0]):jend], float(L2), lado)[0]
+                    else:
+                        resC, fillC = None, 0
+                linha["c_nivel"], linha["c_fill"] = nivC, fillC
+                for s_ in STOPS:
+                    for t_ in ALVOS:
+                        linha[f"c_S{s_}_T{t_}"] = int(resC[(s_, t_)]) if resC else ""
                 for y in NOMES:
                     linha["rel_" + y] = rel[y]
                 for (s_, t_), r_ in resA.items():
