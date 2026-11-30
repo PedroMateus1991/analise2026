@@ -55,6 +55,8 @@ th{font-size:12px;color:var(--mut);font-weight:600;cursor:default}
 th.s{cursor:pointer}
 .scroll{overflow-x:auto}
 .bar{display:inline-block;height:9px;border-radius:3px;vertical-align:middle}
+.best td,.best th{background:rgba(76,195,138,.16)!important;font-weight:700}
+.tagbest{background:var(--pos);color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;margin-left:6px;white-space:nowrap}
 .small{opacity:.55}
 .note{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:8px}
 .heat td{text-align:center;padding:0}
@@ -1092,7 +1094,7 @@ function tabMedias(c){
   const L=porMedia(c); if(!L.length) return "";
   const best=L[0];
   return `<p style="margin:8px 0 2px"><b>Qual média segurou mais neste operacional?</b> Cada linha é uma média tocada (primeiro toque do movimento). A lista põe primeiro as médias com 4+ trades, ordenadas pelo resultado já descontando amostra pequena; as de n pequeno ficam no fim e não devem guiar a escolha. Exemplo: a primeira linha (${NOME[best.m]}) é a que mais segurou o preço aqui.</p>
-   <div class="scroll"><table><tr><th>Média</th><th>n</th><th>acerto</th><th>exp. pts</th><th>tijolos a favor</th></tr>`+L.map(x=>`<tr><td>${NOME[x.m]}${x.s.n<3?' <span class="sub">(n pequeno)</span>':""}</td><td>${x.s.n}</td><td>${pc(x.s.wr)}</td><td class="${x.s.mu>0?"pos":"neg"}">${sg(x.s.mu)}</td><td>${f1(x.r.av)}</td></tr>`).join("")+`</table></div>`;
+   <div class="scroll"><table><tr><th>Média</th><th>n</th><th>acerto</th><th>exp. pts</th><th>tijolos a favor</th></tr>`+L.map((x,i)=>`<tr class="${i===0?"best":""}"><td>${NOME[x.m]}${i===0?' <span class="tagbest">★ MELHOR</span>':""}${x.s.n<3?' <span class="sub">(n pequeno)</span>':""}</td><td>${x.s.n}</td><td>${pc(x.s.wr)}</td><td class="${x.s.mu>0?"pos":"neg"}">${sg(x.s.mu)}</td><td>${f1(x.r.av)}</td></tr>`).join("")+`</table></div>`;
 }
 function cardOp(titulo,c){
   if(!c) return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px"><b>${titulo}</b><div class="sub">Nenhuma combinação atingiu os mínimos de trades e dias positivos.</div></div>`;
@@ -1122,7 +1124,7 @@ function cardOp(titulo,c){
 (function(){
   const top=unicos.filter(c=>ok(c,10)).slice(0,8);
   const tab=`<div class="scroll"><table><tr><th>Regra (filtros combinados)</th><th>n</th><th>acerto</th><th>exp. pts</th><th>piso conserv.</th><th>dias+</th><th>tijolos a favor</th></tr>`+
-    top.map(c=>{const r=reach(c.rows);return `<tr><td style="white-space:normal">${regra(c)}</td><td>${c.s.n}</td><td>${pc(c.s.wr)}</td><td class="${c.s.mu>0?"pos":"neg"}">${sg(c.s.mu)}</td><td>${sg(c.s.lb)}</td><td>${c.s.pos}/${c.s.nd}</td><td>${f1(r.av)}</td></tr>`;}).join("")+`</table></div>`;
+    top.map((c,i)=>{const r=reach(c.rows);return `<tr class="${i===0?"best":""}"><td style="white-space:normal">${regra(c)}${i===0?' <span class="tagbest">★ MELHOR</span>':""}</td><td>${c.s.n}</td><td>${pc(c.s.wr)}</td><td class="${c.s.mu>0?"pos":"neg"}">${sg(c.s.mu)}</td><td>${sg(c.s.lb)}</td><td>${c.s.pos}/${c.s.nd}</td><td>${f1(r.av)}</td></tr>`;}).join("")+`</table></div>`;
   const bins=[[0,0,"nenhuma outra junta"],[1,1,"1 junta"],[2,3,"2 a 3 juntas"],[4,99,"4 ou mais juntas"]];
   const cell=s=>s.n?`<td>${s.n}</td><td>${pc(s.wr)}</td><td class="${s.mu>0?"pos":"neg"}">${sg(s.mu)}</td>`:`<td>0</td><td>–</td><td>–</td>`;
   const tb=`<div class="scroll"><table><tr><th>Médias coladas (≤ 60 pts)</th><th>Venda n</th><th>acerto</th><th>exp.</th><th>Compra n</th><th>acerto</th><th>exp.</th></tr>`+bins.map(([a,b,nm])=>
@@ -1178,7 +1180,7 @@ function cardOp(titulo,c){
    <div class="scroll"><table><tr><th rowspan="2">Regra</th>${sems.map(k=>`<th colspan="3">${lab(k)}</th>`).join("")}<th colspan="3">Juntas</th></tr>
    <tr>${sems.concat(["j"]).map(()=>"<th>n</th><th>acerto</th><th>exp.</th>").join("")}</tr>
    ${R.map(([n,f])=>`<tr><td style="white-space:normal">${n}</td>${sems.map(k=>cel(st(ev.filter(r=>r.sem===k&&f(r))))).join("")}${cel(st(ev.filter(f)))}</tr>`).join("")}</table></div>
-   <div class="note">Semanas com tijolo diferente (24R = 120 pts) são convertidas para pts equivalentes ao 23R (tijolos × 115) para poderem ser somadas. 16–19/11 tem 4 dias (20/11 foi feriado).</div>`;
+   <div class="note">Semanas com tijolo diferente (24R = 120 pts) são convertidas para pts equivalentes ao 23R (tijolos × 115) para poderem ser somadas. 16–19/11 tem 4 dias (20/11 foi feriado). A semana 09–13/11 usa ticks <b>aproximados</b> (montados do gráfico de 1 minuto, porque o Profit já não guarda os ticks): os toques e os resultados dela são menos precisos, principalmente nos gatilhos de Renko pequeno.</div>`;
 })();
 
 // ------------------------------------------------------------ comparar uma media (padrao: MME 29)
@@ -1229,24 +1231,44 @@ function cardOp(titulo,c){
    <div class="note">Atenção: acerto alto com poucos trades é o jeito mais fácil de se enganar. Dê preferência a regras que apareçam nas duas listas e que se repitam nas próximas semanas.</div>`;
 })();
 
-// ------------------------------------------------------------ tijolos a favor
+// ------------------------------------------------------------ tijolos a favor (com destaque do melhor)
 (function(){
   const grupos=[["Todos os toques",ev],["Só venda",ev.filter(r=>r.lado==="V")],["Só compra",ev.filter(r=>r.lado==="C")],["Venda em média lenta",slowV]];
   if(melhor) grupos.push(["Operacional recomendado",melhor.rows]);
   if(melhorConf) grupos.push(["Melhor confluência",melhorConf.rows]);
+  const info=grupos.map(([nm,rw])=>({nm,rw,r:reach(rw),s:st(rw)})).filter(x=>x.r);
+  // melhor grupo = maior expectativa conservadora (media - 1 erro-padrao) com 15+ trades
+  const cand=info.filter(x=>x.s.n>=15), best=(cand.length?cand:info).reduce((a,b)=>b.s.lb>a.s.lb?b:a);
   const th=NS.map(N=>`<th>≥ ${N}</th>`).join("");
-  const rows=grupos.map(([nm,rw])=>{const r=reach(rw); if(!r) return ""; return `<tr><td>${nm}</td><td>${rw.length}</td>`+NS.map(N=>`<td style="background:rgba(76,195,138,${(r.p[N]*0.55).toFixed(2)})">${pc(r.p[N])}</td>`).join("")+`<td><b>${f1(r.av)}</b></td><td>${pc(r.semTijolo)}</td></tr>`;}).join("");
-  const rv=reach(slowV);
-  let gainTab="";
-  if(melhor){
-    const lin=NS.map(N=>{const s=st(melhor.rows,"a_S2_T"+N);return `<td class="${s.mu>0?"pos":"neg"}">${sg(s.mu)}</td>`;}).join("");
-    const wr=NS.map(N=>`<td>${pc(st(melhor.rows,"a_S2_T"+N).wr)}</td>`).join("");
-    gainTab=`<h3 style="font-size:14px;margin:14px 0 2px">Qual gain compensa no operacional recomendado? (stop fixo de 2 tijolos)</h3><div class="sub">Cada coluna é um gain em tijolos. Exemplo: “5” é o gain de 575 pts. Gains maiores acertam menos mas pagam mais; confirme em semanas novas antes de mudar o seu.</div><div class="scroll"><table><tr><th>Gain (tijolos)</th>${NS.map(N=>`<th>${N}</th>`).join("")}</tr><tr><td>acerto</td>${wr}</tr><tr><td>exp. pts</td>${lin}</tr></table></div>`;
-  }
+  const rows=info.map(x=>{const isB=x===best; return `<tr class="${isB?"best":""}"><td>${x.nm}${isB?' <span class="tagbest">★ MELHOR</span>':""}</td><td>${x.rw.length}</td>`+NS.map(N=>`<td style="background:rgba(76,195,138,${(x.r.p[N]*0.55).toFixed(2)})">${pc(x.r.p[N])}</td>`).join("")+`<td><b>${f1(x.r.av)}</b></td><td>${pc(x.r.semTijolo)}</td><td class="${x.s.mu>0?"pos":"neg"}">${sg(x.s.mu)}</td></tr>`;}).join("");
+  // funil do melhor grupo
+  const R=best.r, W=520, H=30*NS.length+30;
+  let fun=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Escada de tijolos a favor">`;
+  NS.forEach((N,i)=>{const y=10+i*30, w=Math.max(2,R.p[N]*300), gain=N===5;
+    fun+=`<rect x="150" y="${y}" width="${w}" height="22" rx="4" style="fill:${gain?"var(--pos)":"#60a5fa"};opacity:${gain?1:.75}"/>`+
+      `<text x="144" y="${y+15}" text-anchor="end" style="fill:var(--ink);font-size:12px">${N} tijolo${N>1?"s":""} (${N*Z} pts)</text>`+
+      `<text x="${156+w}" y="${y+15}" style="fill:var(--ink);font-size:12px;font-weight:700">${pc(R.p[N])}${gain?"  ← seu gain de 575 pts = seu acerto":""}</text>`;});
+  fun+=`</svg>`;
+  // qual gain compensa (stop fixo de 2 tijolos) no melhor grupo
+  const gains=NS.map(N=>({N,s:st(best.rw,"a_S2_T"+N)})), bg=gains.reduce((a,b)=>b.s.mu>a.s.mu?b:a);
+  const gainTab=`<div class="scroll"><table><tr><th>Gain (tijolos)</th>${gains.map(g=>`<th class="${g.N===bg.N?"best":""}">${g.N}${g.N===bg.N?" ★":""}</th>`).join("")}</tr>
+    <tr><td>acerto</td>${gains.map(g=>`<td class="${g.N===bg.N?"best":""}">${pc(g.s.wr)}</td>`).join("")}</tr>
+    <tr><td>exp. pts por trade</td>${gains.map(g=>`<td class="${g.N===bg.N?"best":""} ${g.s.mu>0?"pos":"neg"}">${sg(g.s.mu)}</td>`).join("")}</tr></table></div>`;
+  const ex5=R.p[5], ex2=R.p[2], ex3=R.p[3];
   $("gTijolos").innerHTML=`<h2>4. Quantos tijolos o preço anda a favor?</h2>
-   <div class="sub">Cada coluna “≥ N” é a % de trades em que o preço chegou a N tijolos a favor (N × 115 pts) <b>antes</b> de o stop de 2 tijolos ser atingido. “Média” é o número médio de tijolos a favor antes do stop (máximo 10). “Stop antes de 1 tijolo” é a % que não andou nem 1 tijolo a favor.</div>
-   ${rv?`<div class="sub" style="color:var(--ink);margin-top:4px">Exemplo: nas ${slowV.length} vendas em média lenta, ${pc(rv.p[2])} andaram ao menos 2 tijolos (230 pts) a favor, ${pc(rv.p[5])} chegaram a 5 tijolos (575 pts, o gain) e a média foi de ${f1(rv.av)} tijolos a favor.</div>`:""}
-   <div class="scroll"><table><tr><th>Grupo</th><th>n</th>${th}<th>média</th><th>stop antes de 1 tijolo</th></tr>${rows}</table></div>${gainTab}`;
+   <div class="note" style="background:var(--posbg);color:var(--pos)"><b>★ Melhor:</b> ${best.nm} (${best.rw.length} trades): em média o preço anda <b>${f1(R.av)} tijolos</b> a favor antes do stop, ${pc(ex2)} passam de 2 tijolos e ${pc(ex5)} chegam a 5 tijolos (575 pts). Melhor gain para ele: <b>${bg.N} tijolo${bg.N>1?"s":""}</b> (${sg(bg.s.mu)} pts por trade).</div>
+   <h3 style="font-size:14px;margin:12px 0 2px">Como ler, em 3 passos</h3>
+   <ol style="margin:0 0 6px 18px;padding:0" class="sub">
+    <li><span style="color:var(--ink)"><b>Imagine 100 trades</b> do grupo, todos com stop de 2 tijolos (230 pts). Cada trade segue até acertar o stop; antes disso, ele pode andar a favor.</span></li>
+    <li><span style="color:var(--ink)"><b>Cada barra abaixo é um degrau:</b> a % de trades que chegou a pelo menos aquele degrau antes do stop. Exemplo (${best.nm}): ${pc(R.p[1])} chegam ao 1º tijolo, ${pc(ex2)} ao 2º, ${pc(ex3)} ao 3º e ${pc(ex5)} ao 5º. A escada só desce: para chegar ao 5º, o preço passa antes pelos outros.</span></li>
+    <li><span style="color:var(--ink)"><b>A barra verde (5 tijolos) é o seu gain de 575 pts:</b> a % dela é o seu acerto. O equilíbrio é 28,6%; acima disso o método ganha dinheiro.</span></li></ol>
+   <div style="max-width:620px">${fun}</div>
+   <div class="sub">Funil do grupo destacado (${best.nm}). A barra mais curta mostra onde o preço costuma parar.</div>
+   <h3 style="font-size:14px;margin:12px 0 2px">Tabela: todos os grupos (a linha ★ é a melhor)</h3>
+   <div class="sub">Colunas “≥ N”: % que chegou a N tijolos a favor antes do stop. “média”: tijolos a favor em média (máx. 10). “stop antes de 1 tijolo”: % que foi direto para o stop. “exp.”: pts por trade com stop 2 × gain 5. A melhor linha é a de maior expectativa conservadora (média menos 1 erro-padrão) entre os grupos com 15+ trades.</div>
+   <div class="scroll"><table><tr><th>Grupo</th><th>n</th>${th}<th>média</th><th>stop antes de 1 tijolo</th><th>exp. pts</th></tr>${rows}</table></div>
+   <h3 style="font-size:14px;margin:12px 0 2px">Qual gain compensa no grupo ★ ${best.nm}? (stop fixo de 2 tijolos)</h3>
+   <div class="sub">Cada coluna é um gain em tijolos; a coluna ★ é a de maior expectativa. Exemplo de leitura: gain 3 acerta mais vezes, mas ganha menos por acerto; o que importa é a linha “exp. pts”.</div>${gainTab}`;
 })();
 
 // ------------------------------------------------------------ gatilho no Renko menor (15R / 20R)
