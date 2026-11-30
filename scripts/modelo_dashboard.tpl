@@ -96,6 +96,8 @@ details p,details li{color:var(--mut)}
     <div id="viewGuia" hidden>
     <div class="card" id="gResumo"></div>
 
+    <div class="card" id="gSem"></div>
+
     <div class="card">
       <h2>1. O que significa cada coisa (com exemplo)</h2>
       <div class="sub">Tudo aqui é medido no WINFUT, Renko 23R, de 09:00 às 14:00. Um exemplo real da semana aparece em cada item.</div>
@@ -108,6 +110,12 @@ details p,details li{color:var(--mut)}
     </div>
 
     <div class="card" id="gMelhor"></div>
+
+    <div class="card" id="gHM"></div>
+
+    <div class="card" id="gTV"></div>
+
+    <div class="card" id="gVal"></div>
 
     <div class="card" id="gComp"></div>
 
@@ -326,6 +334,7 @@ details p,details li{color:var(--mut)}
 <script id="janelasEmbutidas" type="application/json">/*__JANELAS__*/</script>
 <script id="marcadosEmbutidos" type="application/json">/*__MARCADOS__*/</script>
 <script id="gatilhoEmbutido" type="application/json">/*__GATILHO__*/</script>
+<script id="sinteticosEmbutidos" type="application/json">/*__SINT__*/</script>
 <script id="dadosEmbutidos" type="application/json">/*__DADOS__*/</script>
 <script>
 "use strict";
@@ -925,28 +934,34 @@ function parse(text,z){const esc=(z&&z!==115)?(x=>Math.round(x*115/z)):(x=>x);
   const h=L[0].split(";"), out=[];
   for(let i=1;i<L.length;i++){const p=L[i].split(";"),o={};
     for(let j=0;j<h.length;j++){const k=h[j],v=p[j]===undefined?"":p[j];o[k]=(TEXTG.has(k)||k.endsWith("_hora"))?v:(v===""?NaN:(ESCK.test(k)?esc(parseFloat(v.replace(",","."))):parseFloat(v.replace(",","."))));}
-    out.push(o);}
+    o._z=z||115; out.push(o);}
   return out;
 }
 let all=[], MARC={};
 try{const d=JSON.parse(strip($("toquesEmbutidos").textContent)); for(const k of Object.keys(d)) all=all.concat(parse(d[k].csv,zKey(k)).map(r=>{r.sem=k;return r;}));}catch(e){}
 try{MARC=JSON.parse(strip($("marcadosEmbutidos").textContent))||{};}catch(e){MARC={};}
-const ev=all.filter(r=>r.cl_ordem===1);
+let MODO=(location.hash.indexOf("ultimo")>=0)?"ultimo":"primeiro";
+try{const m=localStorage.getItem("modoToque"); if(m==="primeiro"||m==="ultimo") MODO=m;}catch(e){}
+const ev=all.filter(r=>MODO==="ultimo"?r.cl_ultimo===1:r.cl_ordem===1);
+const ZMED=all.length?all.reduce((a,r)=>a+r._z,0)/all.length:115;
+let SINT=new Set(); try{SINT=new Set(JSON.parse(strip($("sinteticosEmbutidos").textContent)||"[]"));}catch(e){}
 if(!ev.length){$("abaGuia").style.display="none";$("viewGuia").hidden=true;$("viewScalp").hidden=false;$("abaScalp").classList.add("on");return;}
 
 const f0=x=>Math.round(x).toLocaleString("pt-BR");
 const sg=x=>(x>0?"+":"")+f0(x);
 const pc=x=>(x*100).toFixed(0)+"%";
 const f1=x=>x.toFixed(1).replace(".",",");
-const rs=pts=>"R$ "+(pts*RS).toFixed(0).replace(".",",");
+const rs=pts=>"R$ "+(pts*RS*ZMED/115).toFixed(0).replace(".",",");
 const dm=r=>r.dia.slice(8)+"/"+r.dia.slice(5,7);
 const RES=r=>r.a_S2_T5;
 function st(rows,key){
-  key=key||"a_S2_T5"; const xs=rows.map(r=>r[key]).filter(x=>x===x), n=xs.length; if(!n) return {n:0,wr:0,mu:0,lb:0,pos:0,nd:0};
+  key=key||"a_S2_T5"; const xs=rows.map(r=>r[key]).filter(x=>x===x), n=xs.length; if(!n) return {n:0,wr:0,mu:0,lb:0,pos:0,nd:0,sp:0,sn:0};
   const mu=xs.reduce((a,b)=>a+b,0)/n, sd=n>1?Math.sqrt(xs.reduce((a,b)=>a+(b-mu)*(b-mu),0)/(n-1)):0;
   const dias={}; for(const r of rows) if(r[key]===r[key]) dias[r.dia]=(dias[r.dia]||0)+r[key];
   const nd=Object.keys(dias).length, pos=Object.values(dias).filter(v=>v>0).length;
-  return {n,wr:xs.filter(x=>x>0).length/n,mu,lb:mu-sd/Math.sqrt(n),pos,nd};
+  const sems={}; for(const r of rows) if(r[key]===r[key]) sems[r.sem]=(sems[r.sem]||0)+r[key];
+  const sn=Object.keys(sems).length, sp=Object.values(sems).filter(v=>v>0).length;
+  return {n,wr:xs.filter(x=>x>0).length/n,mu,lb:mu-sd/Math.sqrt(n),pos,nd,sp,sn};
 }
 const NS=[1,2,3,4,5,6,8,10];
 function reach(rows){
@@ -971,19 +986,19 @@ const G={
   s4:[["scalp4 recente","sinal do scalp4 do mesmo lado nos últimos 5 tijolos",r=>r.scalp4===1]]
 };
 const FEATS=[]; for(const g of Object.keys(G)) for(const [nome,desc,fn] of G[g]) FEATS.push({g,nome,desc,fn});
-const combos=[];
-(function(){
-  const k=FEATS.length;
+function geraCombos(base,minN){
+  const out=[], k=FEATS.length;
   function rec(start,cur,used){
-    if(cur.length){const rows=ev.filter(r=>cur.every(f=>f.fn(r))); if(rows.length>=10) combos.push({c:cur.slice(),rows,s:st(rows)});}
+    if(cur.length){const rows=base.filter(r=>cur.every(f=>f.fn(r))); if(rows.length>=minN) out.push({c:cur.slice(),rows,s:st(rows)});}
     if(cur.length>=3) return;
     for(let i=start;i<k;i++){const f=FEATS[i]; if(used.has(f.g)) continue; used.add(f.g); cur.push(f); rec(i+1,cur,used); cur.pop(); used.delete(f.g);}
   }
-  rec(0,[],new Set());
-})();
+  rec(0,[],new Set()); return out;
+}
+const combos=geraCombos(ev,10);
 const vistos=new Set(), unicos=[];
 for(const c of combos.sort((a,b)=>b.s.lb-a.s.lb||a.c.length-b.c.length)){const id=c.rows.map(r=>r.dia+r.hora+r.media).join("|"); if(vistos.has(id)) continue; vistos.add(id); unicos.push(c);}
-const ok=(c,n)=>c.s.n>=n&&c.s.pos>=Math.min(3,c.s.nd)&&c.s.mu>0;
+const ok=(c,n)=>c.s.n>=n&&c.s.mu>0&&c.s.sp>=Math.ceil(0.6*c.s.sn);  // positivo em ao menos 60% das semanas
 const melhor=unicos.find(c=>ok(c,20));
 const melhorConf=unicos.find(c=>ok(c,10)&&c.c.some(f=>f.g==="conf"));
 const regra=c=>c.c.map(f=>f.nome).join(" + ");
@@ -1002,13 +1017,17 @@ const printHtml=r=>{const m=MARC[r.dia+" "+r.hora+" "+r.media]; if(!m) return ""
 // ------------------------------------------------------------ resumo
 (function(){
   const m=melhor, s=m&&m.s;
+  const sP=st(all.filter(r=>r.cl_ordem===1)), sU=st(all.filter(r=>r.cl_ultimo===1));
+  setTimeout(()=>{const c=$("gComp1U"); if(c) c.innerHTML=`<b>1º toque × último toque (lado a lado, ${sP.n} movimentos):</b> entrando no <b>1º toque</b> do movimento: ${sg(sP.mu)} pts por trade, ${pc(sP.wr)} de acerto. Considerando sempre o <b>último toque</b> (a média mais afastada, que o preço tocou por último): ${sg(sU.mu)} pts, ${pc(sU.wr)}. A diferença existe porque o “último” só é conhecido depois que o movimento acabou: quando você está posicionado em uma média, não sabe se o preço vai chegar até a próxima. Por isso a visão padrão é o 1º toque (o que dá para operar).`;},0);
+  setTimeout(()=>{const sel=$("gModo"); if(sel){sel.value=MODO; sel.onchange=e=>{try{localStorage.setItem("modoToque",e.target.value);}catch(x){location.hash=e.target.value==="ultimo"?"#ultimo":"#primeiro";} location.reload();};}},0);
   $("gResumo").innerHTML=`<h2>Resumo em 1 minuto</h2>
-  <div class="sub">${ev.length} movimentos independentes de retorno à média (só o 1º toque de cada movimento), stop 230 pts (2 tijolos) e gain 575 pts (5 tijolos). Ponto de equilíbrio: acertar 28,6% dos trades.</div>
+  <div class="sub">${ev.length} movimentos independentes de retorno à média em ${new Set(ev.map(r=>r.sem)).size} semanas (só o <b>${MODO==="ultimo"?"último":"1º"} toque</b> de cada movimento). Em todas as semanas: <b>stop = 2 tijolos</b> e <b>alvo = 5 tijolos = 2,5 × o stop</b> (o tijolo muda por semana: 23R → stop 230 / alvo 575; 29R → 290 / 725; 34R → 340 / 850). Ponto de equilíbrio: acertar 28,6% dos trades. Os “pts” das tabelas agrupadas são pts equivalentes (1 tijolo = 115); a tabela por semana abaixo mostra os pts e R$ reais de cada semana.</div>
+  <div class="row" style="margin-top:6px"><label>Quando várias médias são tocadas no mesmo movimento, considerar o<select id="gModo"><option value="primeiro">1º toque (dá para operar sem antever)</option><option value="ultimo">último toque (só se sabe depois)</option></select></label><span class="sub">Muda todas as tabelas desta aba.</span></div><div class="note" id="gComp1U"></div>
   <div class="kpis">
     <div class="kpi"><div class="l">Entrar em qualquer toque</div><div class="v ${base.mu>0?"pos":"neg"}">${sg(base.mu)} pts</div><div class="s">${base.n} trades · acerto ${pc(base.wr)} · ${rs(base.mu)} por trade (1 contrato)</div></div>
     <div class="kpi"><div class="l">Só venda (toque vindo de baixo)</div><div class="v ${baseV.mu>0?"pos":"neg"}">${sg(baseV.mu)} pts</div><div class="s">${baseV.n} trades · acerto ${pc(baseV.wr)}</div></div>
     <div class="kpi"><div class="l">Só compra (toque vindo de cima)</div><div class="v ${baseC.mu>0?"pos":"neg"}">${sg(baseC.mu)} pts</div><div class="s">${baseC.n} trades · acerto ${pc(baseC.wr)}</div></div>
-    ${s?`<div class="kpi" style="border-color:var(--pos)"><div class="l">Melhor operacional encontrado</div><div class="v pos">${sg(s.mu)} pts</div><div class="s">${s.n} trades · acerto ${pc(s.wr)} · ${rs(s.mu)} por trade · dias positivos ${s.pos}/${s.nd}</div></div>`:""}
+    ${s?`<div class="kpi" style="border-color:var(--pos)"><div class="l">Melhor operacional encontrado</div><div class="v pos">${sg(s.mu)} pts</div><div class="s">${s.n} trades · acerto ${pc(s.wr)} · ${rs(s.mu)} por trade · semanas positivas ${s.sp}/${s.sn}</div></div>`:""}
   </div>
   ${m?`<p style="margin:10px 0 0"><b>Operacional recomendado (hipótese):</b> ${regra(m)}. <span class="sub">A regra passo a passo, os exemplos e os prints estão na seção 3.</span></p>`:""}
   <div class="note">Honestidade estatística: estes filtros foram escolhidos olhando a mesma semana (${combos.length} combinações testadas), então parte do “melhor” é sorte. Trate como hipótese e confirme em 2 ou 3 semanas novas antes de arriscar dinheiro. Este painel não é recomendação de investimento.</div>`;
@@ -1018,8 +1037,8 @@ const printHtml=r=>{const m=MARC[r.dia+" "+r.hora+" "+r.media]; if(!m) return ""
 (function(){
   const eV=exW, sv=st(slowV);
   const A=[
-   ["Tijolo (Renko 23R)","Um tijolo = 23 ticks × 5 pts = <b>115 pontos</b>. O gráfico só ganha tijolo novo quando o preço anda 115 pts (e para virar de direção precisa andar 2 tijolos). Exemplo: preço em 166.335 → o próximo tijolo de alta só aparece em 166.450."],
-   ["Stop 230 / gain 575","Stop = 2 tijolos contra (230 pts), gain = 5 tijolos a favor (575 pts). No mini-índice (R$ 0,20 por ponto) são <b>−R$ 46</b> ou <b>+R$ 115</b> por contrato. Você precisa acertar <b>28,6%</b> dos trades só para empatar (230 ÷ (230+575))."],
+   ["Tijolo do Renko de 5 min (muda por semana)","Um tijolo = ticks × 5 pts. Exemplos: 23R = <b>115 pts</b>; 29R = 145 pts; 34R = 170 pts. O gráfico só ganha tijolo novo quando o preço anda 1 tijolo (e para virar de direção precisa andar 2). Exemplo (23R): preço em 166.335 → o próximo tijolo de alta só aparece em 166.450."],
+   ["Stop e alvo (sempre 2 e 5 tijolos)","Stop = 2 tijolos contra; alvo = 5 tijolos a favor = <b>2,5 × o stop</b>. No 23R: stop 230 / alvo 575 (−R$ 46 / +R$ 115 por contrato, R$ 0,20 o ponto). No 34R: stop 340 / alvo 850 (−R$ 68 / +R$ 170). No 29R: 290 / 725. Você precisa acertar <b>28,6%</b> dos trades só para empatar."],
    ["Acerto",`% de trades que bateram o gain antes do stop. Exemplo: “venda em média lenta” teve ${slowV.length} trades e ${pc(sv.wr)} de acerto (${Math.round(sv.wr*slowV.length)} ganhos).`],
    ["Exp. pts (expectativa)",`Média de pontos por trade (ganhos e perdas juntos). Se for positiva, no longo prazo o método rende. Exemplo: ${sg(sv.mu)} pts por trade = ${rs(sv.mu)} por contrato por trade.`],
    ["n","Quantidade de trades no grupo. Com n pequeno (menos de 20) o resultado pode ser sorte: 8 trades com 50% de acerto não prova nada."],
@@ -1104,7 +1123,7 @@ function cardOp(titulo,c){
   return `<div style="border:1px solid var(--pos);border-radius:10px;padding:10px 12px">
    <h3 style="font-size:14px;margin:0 0 4px">${titulo}: <span class="pos">${regra(c)}</span></h3>
    <div class="kpis" style="margin-top:6px">
-     <div class="kpi"><div class="l">Trades</div><div class="v">${s.n}</div><div class="s">dias positivos ${s.pos}/${s.nd}</div></div>
+     <div class="kpi"><div class="l">Trades</div><div class="v">${s.n}</div><div class="s">semanas positivas ${s.sp}/${s.sn}</div></div>
      <div class="kpi"><div class="l">Acerto</div><div class="v">${pc(s.wr)}</div><div class="s">equilíbrio 28,6%</div></div>
      <div class="kpi"><div class="l">Expectativa</div><div class="v ${s.mu>0?"pos":"neg"}">${sg(s.mu)} pts</div><div class="s">${rs(s.mu)} por trade · piso conservador ${sg(s.lb)}</div></div>
      <div class="kpi"><div class="l">Tijolos a favor (média)</div><div class="v">${f1(r.av)}</div><div class="s">antes do stop de 2 tijolos · ${pc(r.p[2])} passam de 2 tijolos</div></div>
@@ -1114,11 +1133,11 @@ function cardOp(titulo,c){
      <li>Espere a 1ª média do movimento ser tocada (as outras encostadas na mesma subida não contam).</li>
      ${passos}
      <li>${compra?"Compre":"Venda"} com ordem <b>limite no nível da média tocada</b>. Qual média? ${melhoresTxt(c)}</li>
-     <li>Stop de 2 tijolos (230 pts) contra e gain de 5 tijolos (575 pts) a favor.</li>
+     <li>Stop de 2 tijolos contra e alvo de 5 tijolos a favor (2,5 × o stop): na semana do 23R são 230 / 575 pts; do 29R, 290 / 725; do 34R, 340 / 850.</li>
    </ol>
    ${tabMedias(c)}
-   ${w?`<p style="margin:8px 0 2px"><b>Exemplo que ganhou:</b> ${trad(w)} → alvo de 575 pts (+R$ 115).</p>${printHtml(w)}`:""}
-   ${l?`<p style="margin:8px 0 2px"><b>Exemplo que perdeu:</b> ${trad(l)} → stop de 230 pts (−R$ 46).</p>${printHtml(l)}`:""}
+   ${w?`<p style="margin:8px 0 2px"><b>Exemplo que ganhou:</b> ${trad(w)} → alvo de ${f0(5*w._z)} pts (+R$ ${f0(5*w._z*RS)}).</p>${printHtml(w)}`:""}
+   ${l?`<p style="margin:8px 0 2px"><b>Exemplo que perdeu:</b> ${trad(l)} → stop de ${f0(2*l._z)} pts (−R$ ${f0(2*l._z*RS)}).</p>${printHtml(l)}`:""}
   </div>`;
 }
 (function(){
@@ -1130,7 +1149,7 @@ function cardOp(titulo,c){
   const tb=`<div class="scroll"><table><tr><th>Médias coladas (≤ 60 pts)</th><th>Venda n</th><th>acerto</th><th>exp.</th><th>Compra n</th><th>acerto</th><th>exp.</th></tr>`+bins.map(([a,b,nm])=>
     `<tr><td>${nm}</td>${cell(st(ev.filter(r=>r.lado==="V"&&r.prox60>=a&&r.prox60<=b)))}${cell(st(ev.filter(r=>r.lado==="C"&&r.prox60>=a&&r.prox60<=b)))}</tr>`).join("")+`</table></div>`;
   $("gMelhor").innerHTML=`<h2>3. Melhor operacional e melhor confluência</h2>
-   <div class="sub">Como foi escolhido: o painel testou ${combos.length} combinações de até 3 filtros (lado, tipo de média, horário, médias coladas, MACD, VWAP, 15 min, 60 min, inclinação, scalp4) nos movimentos independentes e ordenou pela expectativa <b>conservadora</b> (média menos 1 erro-padrão), que pune amostra pequena. O operacional exige ≥ 20 trades e positivo em pelo menos 3 dias; a confluência exige ≥ 10 trades.</div>
+   <div class="sub">Como foi escolhido: o painel testou ${combos.length} combinações de até 3 filtros (lado, tipo de média, horário, médias coladas, MACD, VWAP, 15 min, 60 min, inclinação, scalp4) nos movimentos independentes e ordenou pela expectativa <b>conservadora</b> (média menos 1 erro-padrão), que pune amostra pequena. O operacional exige ≥ 20 trades e expectativa positiva em pelo menos 60% das semanas; a confluência exige ≥ 10 trades.</div>
    <div class="grid2" style="margin-top:10px">${cardOp("Operacional recomendado",melhor)}${cardOp("Melhor confluência",melhorConf)}</div>
    <h3 style="font-size:14px;margin:14px 0 2px">Quanto vale cada nível de confluência</h3>
    <div class="sub">Exemplo de leitura: na linha “4 ou mais juntas”, veja quantas vendas (n) tiveram pelo menos 4 outras linhas coladas no nível e qual foi o acerto.</div>${tb}
@@ -1140,7 +1159,7 @@ function cardOp(titulo,c){
 
 // ------------------------------------------------------------ regra do topo da zona (mais alta na venda, mais baixa na compra)
 (function(){
-  const box=$("gTopo"); if(!ev.length||!(ev[0].c_fill===ev[0].c_fill)){box.hidden=true;return;}
+  const box=$("gTopo"); if(MODO==="ultimo"||!ev.length||!(ev[0].c_fill===ev[0].c_fill)){box.hidden=true;return;}
   const cl={}; for(const r of all) (cl[r.cluster]=cl[r.cluster]||[]).push(r);
   const posTop=[]; for(const k of Object.keys(cl)){const it=cl[k]; const v=it[0].lado==="V"; const t=it.reduce((a,b)=>(v?b.nivel>a.nivel:b.nivel<a.nivel)?b:a); posTop.push({r:t,fonte:it.length});}
   const grupos=[["Todos os toques",r=>true],["Só venda",r=>r.lado==="V"],["Só compra",r=>r.lado==="C"],["Venda em média lenta, a partir das 10h",r=>r.lado==="V"&&SLOW.has(r.media)&&hh(r)>=10]];
@@ -1156,13 +1175,96 @@ function cardOp(titulo,c){
   box.innerHTML=`<h2>3d. Regra do topo da zona: com várias médias, vender na mais alta e comprar na mais baixa</h2>
    <div class="sub">Ideia: quando várias médias ficam coladas, a venda sai na <b>mais alta</b> delas (melhor preço) e a compra na <b>mais baixa</b>. Há duas leituras, e a diferença entre elas é o ponto mais importante:</div>
    <ul class="sub" style="margin:6px 0 6px 18px;padding:0">
-    <li><b>Realista (sem olhar o futuro):</b> no 1º toque, deixa uma ordem limite na média mais alta que esteja a até 1 tijolo (115 pts) acima do nível tocado (na compra, a mais baixa até 1 tijolo abaixo). Ela só executa se o preço chegar lá em 30 min sem antes se afastar 2 tijolos; do contrário a ordem não executa e não há trade.</li>
+    <li><b>Realista (sem olhar o futuro, só vale com o 1º toque):</b> no 1º toque, deixa uma ordem limite na média mais alta que esteja a até 1 tijolo (115 pts) acima do nível tocado (na compra, a mais baixa até 1 tijolo abaixo). Ela só executa se o preço chegar lá em 30 min sem antes se afastar 2 tijolos; do contrário a ordem não executa e não há trade.</li>
     <li><b>Com antevisão (só para comparar):</b> escolhe, em cada movimento, a mais alta (venda) ou a mais baixa (compra) <i>que o preço de fato tocou</i>. Isso é impossível de saber na hora: serve para mostrar o teto do que a regra poderia render.</li></ul>
    <p class="sub" style="color:var(--ink)">Exemplo real nas vendas: entrar no 1º toque deu ${sg(ve.mu)} pts por trade (${ve.n} trades); a regra realista deu ${sg(va.mu)} pts por trade em ${va.n} trades executados; escolhendo o topo com antevisão daria ${sg(vp.mu)} pts por trade.</p>
    <div class="scroll"><table><tr><th rowspan="2">Grupo</th><th colspan="4">Entrar no 1º toque</th><th colspan="2">Ordem no topo</th><th colspan="4">Realista (topo da zona)</th><th colspan="4">Com antevisão</th></tr>
    <tr><th>n</th><th>acerto</th><th>exp.</th><th>total</th><th>havia zona acima</th><th>executou</th><th>n</th><th>acerto</th><th>exp.</th><th>total</th><th>n</th><th>acerto</th><th>exp.</th><th>total</th></tr>
    ${grupos.map(([n,f])=>lin(n,f)).join("")}</table></div>
    <div class="note">Como ler: “exp.” é pts por trade (stop 230 / gain 575) e “total” é a soma de pontos. Se a regra realista tem exp. maior mas total menor, ela escolhe melhores entradas, porém perde trades que não executam. Resultados de 1 semana; o painel recalcula com mais semanas.</div>`;
+})();
+
+// ------------------------------------------------------------ semanas: tijolo, stop e alvo REAIS
+const semLab=k=>{const d=all.filter(r=>r.sem===k).map(r=>r.dia).sort(); if(!d.length) return k; const a=d[0], b=d[d.length-1]; return `${a.slice(8)}–${b.slice(8)}/${b.slice(5,7)} · ${zKey(k)/5}R`;};
+(function(){
+  const box=$("gSem"), sems=[...new Set(all.map(r=>r.sem))].sort();
+  const linhas=sems.map(k=>{
+    const rw=ev.filter(r=>r.sem===k); if(!rw.length) return null;
+    const z=rw[0]._z, s=st(rw), alvos=rw.filter(r=>RES(r)>0).length, stops=rw.filter(r=>RES(r)<0).length;
+    const dias=all.filter(r=>r.sem===k)[0].dia;
+    return {k,z,s,alvos,stops,n:rw.length,expPts:s.mu*z/115,expR:s.mu/230,sint:SINT.has(dias)};
+  }).filter(Boolean);
+  const best=linhas.reduce((a,b)=>b.expR>a.expR?b:a);
+  const tot=st(ev), totA=linhas.reduce((a,x)=>a+x.alvos,0), totS=linhas.reduce((a,x)=>a+x.stops,0);
+  box.innerHTML=`<h2>Semanas analisadas: o tijolo, o stop e o alvo mudam toda semana</h2>
+   <div class="sub">Em cada semana o Renko de 5 min tem um tamanho e, com ele, o stop (2 tijolos) e o alvo (5 tijolos = 2,5 × o stop) em pontos <b>reais</b>. Exemplo de leitura: na linha 23R o stop é 230 pts (−R$ 46) e o alvo 575 pts (+R$ 115); na de 34R, 340 pts (−R$ 68) e 850 pts (+R$ 170). As colunas <b>“foi ao alvo”</b> e <b>“foi ao stop”</b> contam os movimentos em que o preço chegou primeiro ao alvo ou ao stop. A linha ★ é a semana de maior expectativa em R (R = múltiplo do stop: +1 R rende o valor do stop por trade).</div>
+   <div class="scroll"><table><tr><th>Semana · Renko 5 min</th><th>tijolo (pts)</th><th>stop (pts)</th><th>alvo (pts)</th><th>perde / ganha (R$ por contrato)</th><th>movimentos</th><th>foi ao alvo</th><th>foi ao stop</th><th>exp. (pts reais)</th><th>exp. (R)</th><th>dias +</th><th>ticks</th></tr>
+   ${linhas.map(x=>`<tr class="${x===best?"best":""}"><td>${semLab(x.k)}${x===best?' <span class="tagbest">★ MELHOR</span>':""}</td><td>${f0(x.z)}</td><td>${f0(2*x.z)}</td><td>${f0(5*x.z)}</td><td>−R$ ${f0(2*x.z*RS)} / +R$ ${f0(5*x.z*RS)}</td><td>${x.n}</td><td>${x.alvos} (${pc(x.alvos/x.n)})</td><td>${x.stops} (${pc(x.stops/x.n)})</td><td class="${x.expPts>0?"pos":"neg"}">${sg(x.expPts)}</td><td class="${x.expR>0?"pos":"neg"}">${(x.expR>0?"+":"")+x.expR.toFixed(2).replace(".",",")} R</td><td>${x.s.pos}/${x.s.nd}</td><td>${x.sint?"aproximados (1 min)":"reais"}</td></tr>`).join("")}
+   <tr><td><b>Todas juntas</b></td><td>–</td><td>–</td><td>–</td><td>–</td><td>${tot.n}</td><td>${totA} (${pc(totA/tot.n)})</td><td>${totS} (${pc(totS/tot.n)})</td><td>–</td><td class="${tot.mu>0?"pos":"neg"}">${(tot.mu/230>0?"+":"")+(tot.mu/230).toFixed(2).replace(".",",")} R</td><td>${tot.pos}/${tot.nd}</td><td></td></tr></table></div>
+   <div class="note">Semanas marcadas “aproximados” usam o gráfico de 1 minuto (o Profit não guarda mais os ticks): os toques ficam menos precisos. Dias com gap de abertura enorme (mais de 60 tijolos, como 05/10 e 26/10) ficam fora, porque as médias ainda não alcançaram o preço.</div>`;
+})();
+
+// ------------------------------------------------------------ qual media segura mais o preco, em qual horario
+(function(){
+  const box=$("gHM"); let LADO="";
+  const meds=Object.keys(NOME), hrs=[9,10,11,12,13];
+  function render(){
+    const base=ev.filter(r=>!LADO||r.lado===LADO);
+    const cel={}; let best=null;
+    for(const m of meds) for(const h of hrs){const rw=base.filter(r=>r.media===m&&hh(r)===h), s=st(rw); cel[m+h]=s; if(s.n>=6){const sc=s.mu*s.n/(s.n+4); if(!best||sc>best.sc) best={m,h,s,sc};}}
+    const cor=s=>(!s.n||s.n<4)?"":`background:${s.mu>0?"rgba(76,195,138,":"rgba(240,118,107,"}${Math.min(.65,Math.abs(s.mu)/450).toFixed(2)})`;
+    const linhas=meds.map(m=>{const tot=st(base.filter(r=>r.media===m)); if(!tot.n) return "";
+      const melhorH=hrs.filter(h=>cel[m+h].n>=4).sort((a,b)=>cel[m+b].mu-cel[m+a].mu)[0];
+      return `<tr><td>${NOME[m]}</td>${hrs.map(h=>{const s=cel[m+h]; const isB=best&&best.m===m&&best.h===h; return `<td style="${cor(s)};${isB?"outline:2px solid var(--pos);outline-offset:-2px;font-weight:700":""}" title="n=${s.n}">${s.n?(s.n<4?`<span class="sub">n=${s.n}</span>`:`${sg(s.mu)}<br><span class="sub">${pc(s.wr)} · n=${s.n}</span>`):"–"}${isB?" ★":""}</td>`;}).join("")}<td>${sg(tot.mu)}<br><span class="sub">${pc(tot.wr)} · n=${tot.n}</span></td><td>${melhorH?melhorH+"h":"–"}</td></tr>`;}).join("");
+    const rowH=hrs.map(h=>{const s=st(base.filter(r=>hh(r)===h)); return `<td>${s.n?`${sg(s.mu)}<br><span class="sub">${pc(s.wr)} · n=${s.n}</span>`:"–"}</td>`;}).join("");
+    box.innerHTML=`<h2>Qual média segura mais o preço, e em qual horário?</h2>
+     <div class="sub">Cada célula é uma média num horário: a expectativa em pts equivalentes por trade (stop 2 × alvo 5 tijolos), o acerto e o n. Verde = ganha, vermelho = perde; células com n &lt; 4 ficam sem cor (pouco dado). A célula com borda e ★ é a melhor combinação (n ≥ 6, nota descontando amostra pequena). Exemplo de leitura: “+230 · 57% · n=7” na linha MME 42 às 12h = 7 trades com 57% de acerto e +230 pts por trade.</div>
+     <div class="row" style="margin-top:6px"><label>Lado<select id="hmLado"><option value="">Compra + venda</option><option value="V">Só venda</option><option value="C">Só compra</option></select></label></div>
+     ${best?`<div class="note" style="background:var(--posbg);color:var(--pos)"><b>★ Melhor combinação:</b> ${NOME[best.m]} às ${best.h}h (${LADO==="V"?"vendas":LADO==="C"?"compras":"vendas e compras"}): ${best.s.n} trades, ${pc(best.s.wr)} de acerto, ${sg(best.s.mu)} pts por trade.</div>`:""}
+     <div class="scroll"><table><tr><th>Média</th>${hrs.map(h=>`<th>${h}h</th>`).join("")}<th>todas as horas</th><th>melhor horário</th></tr>${linhas}<tr><td><b>Todas as médias</b></td>${rowH}<td></td><td></td></tr></table></div>`;
+    $("hmLado").value=LADO; $("hmLado").onchange=e=>{LADO=e.target.value;render();};
+  }
+  render();
+})();
+
+// ------------------------------------------------------------ toque ou virada de box (por oportunidade, sem antever)
+(function(){
+  const box=$("gTV"), todos=ev.filter(r=>r.a_S2_T5===r.a_S2_T5);
+  if(!todos.length){box.hidden=true;return;}
+  const G=[["Todos",r=>true],["Só venda",r=>r.lado==="V"],["Só compra",r=>r.lado==="C"],["Média lenta",r=>SLOW.has(r.media)],["Média rápida",r=>!SLOW.has(r.media)],["Venda em média lenta",r=>r.lado==="V"&&SLOW.has(r.media)]];
+  let ganhaT=0, ganhaV=0;
+  const lin=G.map(([n,f])=>{
+    const rw=todos.filter(f); if(rw.length<10) return "";
+    const a=st(rw,"a_S2_T5"), tr=rw.filter(r=>r.b_ok===1&&r.b_S2_T5===r.b_S2_T5), b=st(tr,"b_S2_T5");
+    const bOpp=tr.length?tr.reduce((x,r)=>x+r.b_S2_T5,0)/rw.length:0;   // sem virada = nao opera = 0
+    const melhorT=a.mu>=bOpp; if(melhorT) ganhaT++; else ganhaV++;
+    return `<tr><td>${n}</td><td>${rw.length}</td><td class="${melhorT?"best":""}">${pc(a.wr)}</td><td class="${melhorT?"best":""} ${a.mu>0?"pos":"neg"}">${sg(a.mu)}${melhorT?" ★":""}</td><td>${tr.length} (${pc(tr.length/rw.length)})</td><td class="${!melhorT?"best":""}">${tr.length?pc(b.wr):"–"}</td><td class="${!melhorT?"best":""} ${bOpp>0?"pos":"neg"}">${sg(bOpp)}${!melhorT?" ★":""}</td><td>${melhorT?"toque":"virada de box"}</td></tr>`;}).join("");
+  const A=st(todos,"a_S2_T5"), trT=todos.filter(r=>r.b_ok===1&&r.b_S2_T5===r.b_S2_T5), BO=trT.length?trT.reduce((x,r)=>x+r.b_S2_T5,0)/todos.length:0;
+  const t=A.mu>=BO;
+  box.innerHTML=`<h2>Entrar no toque ou na virada de box?</h2>
+   <div class="sub">A comparação é feita <b>por oportunidade</b>, sem antever o futuro: cada toque de média é uma oportunidade. Entrando no <b>toque</b> (ordem limite no nível da média) você opera todas. Entrando na <b>virada de box</b> (espera o 1º tijolo a favor depois do toque e entra no fechamento dele) você só opera quando a virada acontece; sem virada, não há trade (conta 0). Exemplo de leitura: a virada evita os toques em que o preço rompe a média direto, mas entra mais tarde e pior, então ganha menos por acerto.</div>
+   <div class="note" style="background:var(--posbg);color:var(--pos)"><b>★ Melhor no geral:</b> ${t?"entrar no TOQUE":"entrar na VIRADA DE BOX"} — por oportunidade, toque ${sg(A.mu)} pts (${pc(A.wr)} de acerto, ${todos.length} trades) contra virada ${sg(BO)} pts (${trT.length} trades, ${trT.length?pc(st(trT,"b_S2_T5").wr):"–"} de acerto). A virada opera em ${pc(trT.length/todos.length)} dos toques.</div>
+   <div class="scroll"><table><tr><th rowspan="2">Grupo</th><th rowspan="2">toques</th><th colspan="2">Toque (opera todos)</th><th colspan="3">Virada de box</th><th rowspan="2">melhor</th></tr><tr><th>acerto</th><th>exp. pts</th><th>operou</th><th>acerto</th><th>exp. pts por oportunidade</th></tr>${lin}</table></div>`;
+})();
+
+// ------------------------------------------------------------ validacao: escolhe regra nas outras semanas, testa na semana
+(function(){
+  const box=$("gVal"), sems=[...new Set(ev.map(r=>r.sem))].sort(); if(sems.length<3){box.hidden=true;return;}
+  const L=[]; let oosN=0,oosS=0,oosW=0,bN=0,bS=0,venceu=0,usou=0;
+  for(const w of sems){
+    const tr=ev.filter(r=>r.sem!==w), te=ev.filter(r=>r.sem===w), b=st(te);
+    const cs=geraCombos(tr,20).filter(c=>c.s.mu>0&&c.s.sp>=Math.ceil(0.6*c.s.sn)).sort((x,y)=>y.s.lb-x.s.lb), c=cs[0];
+    if(!c){L.push({w,regra:"nenhuma regra passou nos critérios",b});continue;}
+    const rw=te.filter(r=>c.c.every(f=>f.fn(r))), s=st(rw); usou++; if(s.n&&s.mu>b.mu) venceu++;
+    oosN+=s.n; oosS+=s.mu*s.n; oosW+=s.wr*s.n; bN+=b.n; bS+=b.mu*b.n;
+    L.push({w,regra:regra(c),treino:c.s,s,b});
+  }
+  const tabela=L.map(x=>x.s?`<tr><td>${semLab(x.w)}</td><td style="white-space:normal">${x.regra}</td><td>${x.treino.n} · ${sg(x.treino.mu)}</td><td>${x.s.n}</td><td>${x.s.n?pc(x.s.wr):"–"}</td><td class="${x.s.mu>0?"pos":"neg"}">${x.s.n?sg(x.s.mu):"–"}</td><td class="${x.b.mu>0?"pos":"neg"}">${sg(x.b.mu)}</td><td>${x.s.n&&x.s.mu>x.b.mu?"✔ regra":"qualquer toque"}</td></tr>`:`<tr><td>${semLab(x.w)}</td><td colspan="7">${x.regra}</td></tr>`).join("");
+  const mu=oosN?oosS/oosN:0, mb=bN?bS/bN:0, bom=mu>mb&&mu>0;
+  box.innerHTML=`<h2>Validação: a regra escolhida nas outras semanas funciona na semana seguinte?</h2>
+   <div class="sub">Para cada semana, o painel escolhe a melhor regra usando <b>só as outras semanas</b> (filtros combinados, ≥ 20 trades, positiva em 60% das semanas) e testa na semana deixada de fora, que a regra nunca viu. É o teste mais honesto de que uma regra se repete. Exemplo de leitura: se “exp. no teste” é positiva e maior que “exp. de qualquer toque” na maioria das semanas, a regra ajuda de verdade.</div>
+   <div class="note" style="background:${bom?"var(--posbg)":"var(--warnbg)"};color:${bom?"var(--pos)":"var(--warn)"}"><b>Resultado:</b> fora da amostra, a regra rendeu ${sg(mu)} pts por trade (${oosN} trades, acerto ${oosN?pc(oosW/oosN):"–"}), contra ${sg(mb)} pts de entrar em qualquer toque nas mesmas semanas. Ganhou do “qualquer toque” em ${venceu} de ${usou} semanas.</div>
+   <div class="scroll"><table><tr><th>Semana testada</th><th>regra (escolhida nas outras semanas)</th><th>no treino (n · exp.)</th><th>trades no teste</th><th>acerto no teste</th><th>exp. no teste</th><th>exp. de qualquer toque</th><th>melhor</th></tr>${tabela}</table></div>`;
 })();
 
 // ------------------------------------------------------------ teste fora da amostra: semana por semana
@@ -1176,7 +1278,7 @@ function cardOp(titulo,c){
   const cel=s=>s.n?`<td>${s.n}</td><td>${pc(s.wr)}</td><td class="${s.mu>0?"pos":"neg"}">${sg(s.mu)}</td>`:`<td>0</td><td>–</td><td>–</td>`;
   const lab=k=>k.replace(" · "," (")+")";
   box.innerHTML=`<h2>3e. Teste em semana nova: o que se repetiu?</h2>
-   <div class="sub">Cada regra é medida semana por semana (1º toque de cada movimento, stop 2 × gain 5 tijolos). As regras marcadas “achado da 1ª semana” foram escolhidas olhando a semana de 23–27/11; a semana de 16–19/11 é um teste em dados que elas nunca viram. Exemplo de leitura: se uma regra tem exp. positiva nas duas semanas, ela se repetiu; se cai muito na semana nova, era em boa parte sorte.</div>
+   <div class="sub">Cada regra é medida semana por semana (stop 2 × alvo 5 tijolos, pts equivalentes). As regras marcadas “achado da 1ª semana” foram escolhidas olhando só a semana de 23–27/11; as outras semanas são teste em dados que elas nunca viram. Exemplo de leitura: se uma regra tem exp. positiva na maioria das semanas, ela se repetiu; se cai muito na semana nova, era em boa parte sorte.</div>
    <div class="scroll"><table><tr><th rowspan="2">Regra</th>${sems.map(k=>`<th colspan="3">${lab(k)}</th>`).join("")}<th colspan="3">Juntas</th></tr>
    <tr>${sems.concat(["j"]).map(()=>"<th>n</th><th>acerto</th><th>exp.</th>").join("")}</tr>
    ${R.map(([n,f])=>`<tr><td style="white-space:normal">${n}</td>${sems.map(k=>cel(st(ev.filter(r=>r.sem===k&&f(r))))).join("")}${cel(st(ev.filter(f)))}</tr>`).join("")}</table></div>
@@ -1303,7 +1405,7 @@ function cardOp(titulo,c){
     const exTxt=ex?`Exemplo real: ${dm(ex)}, o preço tocou a ${NOME[ex.media]} (nível ${f0(ex.nivel)}) às ${ex.hora}. Em vez de ${ex.lado==="V"?"vender":"comprar"} no toque, a regra espera o 1º tijolo ${ex.lado==="V"?"de baixa":"de alta"} do ${sel.k}R; ele fechou às ${ex[kk+"hora"]} em ${f0(ex[kk+"entrada"])}, e é aí que se entra (${ex.lado==="V"?"venda":"compra"}). O resultado desse trade com stop ${stNome(sel.s)} e gain ${sel.t} pts foi ${sg(ex[key])} pts.`:"";
     const delta=(sT&&base)?`Comparando os mesmos ${nT} toques: entrar no toque (stop 230 / gain 575) dá ${sg(base.mu)} pts por trade em ${base.n} trades (total ${sg(base.tot)}); entrar pelo gatilho dá ${sg(sT.mu)} pts por trade em ${sT.n} trades (total ${sg(sT.tot)}).`:"";
     box.innerHTML=`<h2>3c. Melhor momento de entrar: gatilho no Renko menor (15R ou 20R)</h2>
-     <div class="sub">A ideia: o 23R diz qual média foi tocada; o 15R ou 20R dá o gatilho. Depois do toque, espera-se o 1º tijolo a favor no gráfico menor e entra no fechamento dele, com stop e gain medidos a partir daí. Se a média for rompida por 2 tijolos de 23R antes do gatilho, o trade é descartado. As caixas fúcsia (vendas) e azuis (compras) do seu indicador ainda não entram nestas contas.</div>
+     <div class="sub">A ideia: o Renko de 5 min da semana diz qual média foi tocada; o 15R ou 20R (tamanhos fixos de 75 e 100 pts) dá o gatilho. Depois do toque, espera-se o 1º tijolo a favor no gráfico menor e entra no fechamento dele, com stop e gain medidos a partir daí. Se a média for rompida por 2 tijolos do Renko de 5 min antes do gatilho, o trade é descartado. As caixas fúcsia (vendas) e azuis (compras) do seu indicador ainda não entram nestas contas.</div>
      <div class="row" style="margin-top:8px">
       <label>Grupo<select id="gtG">${Object.entries(GR).map(([k,v])=>`<option value="${k}"${k===sel.g?" selected":""}>${v[0]}</option>`).join("")}</select></label>
       <label>Renko do gatilho<select id="gtK"><option value="15">15R (75 pts)</option><option value="20">20R (100 pts)</option></select></label>

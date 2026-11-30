@@ -58,6 +58,9 @@ for caminho in sorted(glob.glob(os.path.join(RAIZ, "semanas", "gatilho_2*_*R.csv
     with open(caminho, encoding="utf-8") as f:
         gat[pref.replace("_", " · ")] = f.read()
 html = html.replace("/*__GATILHO__*/", json.dumps(gat, ensure_ascii=False).replace("</", "<" + chr(92) + "/"))
+sint_arq = os.path.join(RAIZ, "dados", "SINTETICOS.txt")
+sint = open(sint_arq).read().split() if os.path.exists(sint_arq) else []
+html = html.replace("/*__SINT__*/", json.dumps(sint))
 print(f"  toques: {len(toques)} semana(s) | capturas indexadas: {len(janelas)}")
 saida = os.path.join(RAIZ, "dashboard.html")
 with open(saida, "w", encoding="utf-8") as f:

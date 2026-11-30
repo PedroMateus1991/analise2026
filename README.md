@@ -60,6 +60,13 @@ Glossário com exemplos reais, desenhos explicativos, o melhor operacional e a m
 4. `python -I scripts/gerar_dashboard.py`. O dashboard converte semanas com outro tijolo para pts equivalentes ao 23R (tijolos x 115) para somar as semanas.
 5. Calibracao da grade do 15 min e do 60 min (`htf.GRADE`): comparar com a legenda do Profit no fim de um dia (43R: +98, 107R: -40).
 
+## Muitas semanas de uma vez
+
+- `bash scripts/rodar_todas.sh` reprocessa toques e gatilho das 8 semanas (5 min / 15 min / 60 min por semana: 29/54/107, 37/67/128, 34/62/126, 31/57/119, 40/77/159, 32/59/135, 24/43/107, 23/42/98). Edite a lista no script para novas semanas.
+- Semanas antes de 16/11 usam ticks aproximados do gráfico de 1 minuto (`sintetizar_precos.py`, ativo WINFUT, set a out/2026).
+- Dias com gap de abertura maior que 60 tijolos (05/10 e 26/10) ficam fora dos toques e do scalp4.
+- O dashboard abre na aba "Guia e melhor operacional": semanas com stop/alvo reais, melhor operacional, média x horário, toque x virada, validação entre semanas. O seletor "1º toque / último toque" muda todas as tabelas.
+
 ## Limitações
 
 - O histograma do MACD calculado difere cerca de 47 pts do Profit.

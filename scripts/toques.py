@@ -74,7 +74,7 @@ def tijolos_int(ts, ps, size, prev_close, desloca):
 def carregar_vwap(dados, dias):
     """VWAP diaria e semanal por minuto (volume financeiro / (qtd * 0,20)); valor ao FIM de cada minuto."""
     linhas = []
-    for ar in sorted(glob.glob(os.path.join(dados, "WINZ26_F_0_1min_*.csv"))):
+    for ar in sorted(glob.glob(os.path.join(dados, "WIN*_F_0_1min_*.csv"))):
         with open(ar, encoding="latin-1") as f:
             for r in csv.reader(f, delimiter=";"):
                 if len(r) < 9:
@@ -276,7 +276,9 @@ def main():
 
         # eventos de retorno a media
         jend = int(np.searchsorted(ts, min(FIM_RES, int(ts[-1])), "right"))
-        for k in range(max(ngap, 2), nb):
+        if ngap > 60:
+            print("  dia", d, "fora dos eventos: gap de abertura de", ngap, "tijolos (medias nao convergiram)")
+        for k in range(max(ngap, 2) if ngap <= 60 else nb, nb):
             i0, i1 = int(i0s[k]), int(i1s[k])
             if i1 <= i0:
                 continue
@@ -397,6 +399,7 @@ def main():
             e["cluster"] = f"{g['dia']}_{g['lado']}_{hms(g['t0'])}"
             e["cluster_n"] = len(g["itens"])
             e["cl_ordem"] = ordem
+            e["cl_ultimo"] = 1 if ordem == len(g["itens"]) else 0
     os.makedirs(args.saida, exist_ok=True)
     pref = f"{dias[0]}_{args.ticks}R"
     cols = list(eventos[0].keys())

@@ -98,6 +98,7 @@ def main():
     ticks = {}
     bricks = []
     prev_close = None
+    grandes = set()  # dias com gap de abertura enorme (>60 tijolos): as medias ainda nao convergiram; dia fora da analise
     for d in todos:
         rows = renko.load(os.path.join(args.dados, f"precos_{d}.csv"))
         ts = np.array([seg(t) for t, p, ag in rows], dtype=np.int32)
@@ -115,6 +116,8 @@ def main():
                 pre.append((rows[0][0], cur, cur + step, 1 if step > 0 else -1))
                 cur += step
         todos_br = pre + br
+        if len(pre) > 60:
+            grandes.add(d)
         for i, (t, o, c, dr) in enumerate(todos_br, 1):
             bricks.append(dict(dia=d, idx=i, t=seg(t), o=o, c=c, dir=dr, gap=i <= len(pre)))
         if todos_br:
@@ -213,7 +216,7 @@ def main():
     with open(saida, "w", encoding="utf-8", newline="") as f:
         f.write(";".join(cols) + "\n")
         for b in bricks:
-            if b["dia"] not in dias or not (ini <= b["t"] <= fim) or b["gap"]:
+            if b["dia"] not in dias or not (ini <= b["t"] <= fim) or b["gap"] or b["dia"] in grandes:
                 continue  # tijolos de gap alimentam as medias mas nao sao operaveis
             lado = b["sig"] or ("V" if b["dir"] == 1 else "C")
             d = desfecho(b, lado)
