@@ -1066,6 +1066,24 @@ const printHtml=r=>{const m=MARC[r.dia+" "+r.hora+" "+r.media]; if(!m) return ""
 })();
 
 // ------------------------------------------------------------ melhor operacional
+function porMedia(c){
+  return Object.keys(NOME).map(m=>{const rw=c.rows.filter(r=>r.media===m); return {m,rw,s:st(rw),r:rw.length?reach(rw):null};}).filter(x=>x.s.n>0)
+    .sort((a,b)=>((b.s.n>=4)-(a.s.n>=4))||(b.s.mu*b.s.n/(b.s.n+4)-a.s.mu*a.s.n/(a.s.n+4)));
+}
+function melhoresTxt(c){
+  const L=porMedia(c); if(!L.length) return "";
+  const forte=L.filter(x=>x.s.n>=4&&x.s.mu>0).slice(0,3);
+  const fraca=L.filter(x=>x.s.mu<=0);
+  const nm=x=>`<b>${NOME[x.m]}</b> (${x.s.n} trades, ${pc(x.s.wr)} de acerto, ${sg(x.s.mu)} pts)`;
+  return (forte.length?`Entre as que mais seguraram o preço neste operacional: ${forte.map(nm).join("; ")}. `:"Nenhuma média tem 4+ trades positivos, então não dá para apontar uma só. ")+
+    (fraca.length?`Evite: ${fraca.map(x=>NOME[x.m]+" ("+x.s.n+")").join(", ")}. `:"")+`Em caso de várias médias coladas, entre na mais forte da lista.`;
+}
+function tabMedias(c){
+  const L=porMedia(c); if(!L.length) return "";
+  const best=L[0];
+  return `<p style="margin:8px 0 2px"><b>Qual média segurou mais neste operacional?</b> Cada linha é uma média tocada (primeiro toque do movimento). A lista põe primeiro as médias com 4+ trades, ordenadas pelo resultado já descontando amostra pequena; as de n pequeno ficam no fim e não devem guiar a escolha. Exemplo: a primeira linha (${NOME[best.m]}) é a que mais segurou o preço aqui.</p>
+   <div class="scroll"><table><tr><th>Média</th><th>n</th><th>acerto</th><th>exp. pts</th><th>tijolos a favor</th></tr>`+L.map(x=>`<tr><td>${NOME[x.m]}${x.s.n<3?' <span class="sub">(n pequeno)</span>':""}</td><td>${x.s.n}</td><td>${pc(x.s.wr)}</td><td class="${x.s.mu>0?"pos":"neg"}">${sg(x.s.mu)}</td><td>${f1(x.r.av)}</td></tr>`).join("")+`</table></div>`;
+}
 function cardOp(titulo,c){
   if(!c) return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px"><b>${titulo}</b><div class="sub">Nenhuma combinação atingiu os mínimos de trades e dias positivos.</div></div>`;
   const s=c.s, r=reach(c.rows), w=ex(c.rows,true), l=ex(c.rows,false);
@@ -1083,9 +1101,10 @@ function cardOp(titulo,c){
    <ol style="margin:0 0 0 18px;padding:0">
      <li>Espere a 1ª média do movimento ser tocada (as outras encostadas na mesma subida não contam).</li>
      ${passos}
-     <li>${compra?"Compre":"Venda"} com ordem <b>limite no nível da média</b>.</li>
+     <li>${compra?"Compre":"Venda"} com ordem <b>limite no nível da média tocada</b>. Qual média? ${melhoresTxt(c)}</li>
      <li>Stop de 2 tijolos (230 pts) contra e gain de 5 tijolos (575 pts) a favor.</li>
    </ol>
+   ${tabMedias(c)}
    ${w?`<p style="margin:8px 0 2px"><b>Exemplo que ganhou:</b> ${trad(w)} → alvo de 575 pts (+R$ 115).</p>${printHtml(w)}`:""}
    ${l?`<p style="margin:8px 0 2px"><b>Exemplo que perdeu:</b> ${trad(l)} → stop de 230 pts (−R$ 46).</p>${printHtml(l)}`:""}
   </div>`;
