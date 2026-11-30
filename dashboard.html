@@ -96,6 +96,8 @@ details p,details li{color:var(--mut)}
     <div id="viewGuia" hidden>
     <div class="card" id="gResumo"></div>
 
+    <div class="card" id="gRank"></div>
+
     <div class="card" id="gSem"></div>
 
     <div class="card">
@@ -711,7 +713,7 @@ if(Object.keys(st.weeks).length) render(); else $("cardVeredito").innerHTML="<b>
 // ================================================================= Retorno à média (toques)
 (function(){
 const MEDIAS=["E9","E17","E25","E29","E42","E55","R20_20","R20_72","R42_27","R42_55","R98_27","R98_55","VWAP_D","VWAP_S"];
-const NOME={E9:"MME 9 (23R)",E17:"MME 17 (23R)",E25:"MME 25 (23R)",E29:"MME 29 (23R)",E42:"MME 42 (23R)",E55:"MME 55 (23R)",
+const NOME={E9:"MME 9 (5 min)",E17:"MME 17 (5 min)",E25:"MME 25 (5 min)",E29:"MME 29 (5 min)",E42:"MME 42 (5 min)",E55:"MME 55 (5 min)",
   R20_20:"MME 20 do 20R",R20_72:"MME 72 do 20R (fúcsia/verde)",R42_27:"MME 27 do 15 min (azul claro)",R42_55:"MME 55 do 15 min (azul claro)",
   R98_27:"MME 27 do 60 min",R98_55:"MME 55 do 60 min",VWAP_D:"VWAP diária",VWAP_S:"VWAP semanal"};
 const COR={E9:"#f472b6",E17:"#fb923c",E25:"#facc15",E29:"#a3e635",E42:"#34d399",E55:"#22d3ee",R20_20:"#818cf8",R20_72:"#e879f9",
@@ -922,7 +924,7 @@ init();
 const $=id=>document.getElementById(id);
 const Z=115, RS=0.2;
 const TEXTG=new Set(["dia","hora","media","lado","hora_b","cluster","tipo"]);
-const NOME={E9:"MME 9 (23R)",E17:"MME 17 (23R)",E25:"MME 25 (23R)",E29:"MME 29 (23R)",E42:"MME 42 (23R)",E55:"MME 55 (23R)",
+const NOME={E9:"MME 9 (5 min)",E17:"MME 17 (5 min)",E25:"MME 25 (5 min)",E29:"MME 29 (5 min)",E42:"MME 42 (5 min)",E55:"MME 55 (5 min)",
   R20_20:"MME 20 do 20R",R20_72:"MME 72 do 20R (fúcsia/verde)",R42_27:"MME 27 do 15 min (azul claro)",R42_55:"MME 55 do 15 min (azul claro)",
   R98_27:"MME 27 do 60 min",R98_55:"MME 55 do 60 min",VWAP_D:"VWAP diária",VWAP_S:"VWAP semanal"};
 const RAW="https://raw.githubusercontent.com/PedroMateus1991/analise2026/main/imagens/prints/";
@@ -975,7 +977,7 @@ const SLOW=new Set(["E42","E55","R20_72","R42_27","R42_55","R98_27","R98_55","VW
 const hh=r=>parseInt(r.hora.slice(0,2),10);
 const G={
   lado:[["venda","toque vindo de baixo (você vende)",r=>r.lado==="V"],["compra","toque vindo de cima (você compra)",r=>r.lado==="C"]],
-  vel:[["média lenta","média lenta (MME 42/55 do 23R, MME 72 do 20R, MME 27/55 do 15 min e do 60 min, VWAP)",r=>SLOW.has(r.media)],["média rápida","média rápida (MME 9/17/25/29 do 23R, MME 20 do 20R)",r=>!SLOW.has(r.media)]],
+  vel:[["média lenta","média lenta (MME 42/55 do 5 min, MME 72 do 20R, MME 27/55 do 15 min e do 60 min, VWAP)",r=>SLOW.has(r.media)],["média rápida","média rápida (MME 9/17/25/29 do 5 min, MME 20 do 20R)",r=>!SLOW.has(r.media)]],
   hora:[["antes das 10h","antes das 10h",r=>hh(r)<10],["10h–11h","entre 10h e 11h",r=>hh(r)===10],["11h–12h","entre 11h e 12h",r=>hh(r)===11],["12h ou depois","a partir das 12h",r=>hh(r)>=12],["a partir das 10h","a partir das 10h",r=>hh(r)>=10]],
   conf:[["2+ médias juntas","2 ou mais outras médias/VWAP a até 60 pts do nível tocado",r=>r.prox60>=2],["4+ médias juntas","4 ou mais outras médias/VWAP a até 60 pts do nível tocado",r=>r.prox60>=4]],
   macd:[["MACD a favor","histograma do MACD a favor do trade (negativo na venda)",r=>r.hist_alin===1],["MACD contra","histograma do MACD contra o trade",r=>r.hist_alin===0]],
@@ -983,6 +985,7 @@ const G={
   c42:[["15 min a favor","preço a favor das médias 27 e 55 do 15 min",r=>r.ctx42===1]],
   c98:[["60 min a favor","preço a favor das médias 27 e 55 do 60 min",r=>r.ctx98===1]],
   incl:[["média inclinada a favor","média inclinada a favor do trade",r=>r.incl_alin===1]],
+  media:Object.keys(NOME).map(k=>[NOME[k],"o toque é na "+NOME[k],r=>r.media===k]),
   s4:[["scalp4 recente","sinal do scalp4 do mesmo lado nos últimos 5 tijolos",r=>r.scalp4===1]]
 };
 const FEATS=[]; for(const g of Object.keys(G)) for(const [nome,desc,fn] of G[g]) FEATS.push({g,nome,desc,fn});
@@ -1037,7 +1040,7 @@ const printHtml=r=>{const m=MARC[r.dia+" "+r.hora+" "+r.media]; if(!m) return ""
 (function(){
   const eV=exW, sv=st(slowV);
   const A=[
-   ["Tijolo do Renko de 5 min (muda por semana)","Um tijolo = ticks × 5 pts. Exemplos: 23R = <b>115 pts</b>; 29R = 145 pts; 34R = 170 pts. O gráfico só ganha tijolo novo quando o preço anda 1 tijolo (e para virar de direção precisa andar 2). Exemplo (23R): preço em 166.335 → o próximo tijolo de alta só aparece em 166.450."],
+   ["Tijolo do Renko de 5 min (muda por semana)","Um tijolo = ticks × 5 pts. Exemplos: 23R = <b>115 pts</b>; 29R = 145 pts; 34R = 170 pts. O gráfico só ganha tijolo novo quando o preço anda 1 tijolo (e para virar de direção precisa andar 2). Exemplo (5 min): preço em 166.335 → o próximo tijolo de alta só aparece em 166.450."],
    ["Stop e alvo (sempre 2 e 5 tijolos)","Stop = 2 tijolos contra; alvo = 5 tijolos a favor = <b>2,5 × o stop</b>. No 23R: stop 230 / alvo 575 (−R$ 46 / +R$ 115 por contrato, R$ 0,20 o ponto). No 34R: stop 340 / alvo 850 (−R$ 68 / +R$ 170). No 29R: 290 / 725. Você precisa acertar <b>28,6%</b> dos trades só para empatar."],
    ["Acerto",`% de trades que bateram o gain antes do stop. Exemplo: “venda em média lenta” teve ${slowV.length} trades e ${pc(sv.wr)} de acerto (${Math.round(sv.wr*slowV.length)} ganhos).`],
    ["Exp. pts (expectativa)",`Média de pontos por trade (ganhos e perdas juntos). Se for positiva, no longo prazo o método rende. Exemplo: ${sg(sv.mu)} pts por trade = ${rs(sv.mu)} por contrato por trade.`],
@@ -1047,9 +1050,9 @@ const printHtml=r=>{const m=MARC[r.dia+" "+r.hora+" "+r.media]; if(!m) return ""
    ["Entrada no toque × virada de box","No toque: ordem limite exatamente no nível da média. Na virada de box: espera o primeiro tijolo a favor depois do toque e entra no fechamento dele (entra mais tarde, em preço pior, mas já com confirmação)."],
    ["Movimento independente","Várias médias costumam ser tocadas pela mesma subida (em menos de 5 min). Isso é UM trade, não três. Por isso o painel usa só o 1º toque de cada movimento; contar todos infla o resultado."],
    ["Confluência","Quantas outras médias/VWAPs estão a até 60 pts do nível tocado. Exemplo: “4+ juntas” = a média tocada está colada em pelo menos outras 4 linhas (zona mais forte de resistência/suporte)."],
-   ["Média lenta × rápida","Lentas: MME 42 e 55 do 23R, MME 72 do 20R, MME 27 e 55 do 15 min e do 60 min, VWAPs. Rápidas: MME 9, 17, 25, 29 do 23R e MME 20 do 20R."],
+   ["Média lenta × rápida","Lentas: MME 42 e 55 do 5 min, MME 72 do 20R, MME 27 e 55 do 15 min e do 60 min, VWAPs. Rápidas: MME 9, 17, 25, 29 do 5 min e MME 20 do 20R."],
    ["MACD / VWAP / 42R / inclinação a favor","MACD a favor: histograma negativo na venda (positivo na compra). VWAP a favor: nível tocado abaixo da VWAP diária na venda (acima na compra). 15 min a favor: preço abaixo das médias 27 e 55 do 15 min na venda. Inclinação a favor: a média desce na venda (sobe na compra)."],
-   ["“Abaixo de Y” / “Acima de Y”","Compara a média tocada (X) com outra média (Y) no momento do toque. Exemplo da tabela “Quem está por baixo de quem”: com X = MME 29 (23R) e Y = MME 72 do 20R, X abaixo de Y deu 11 trades e 63,6% de acerto; X acima de Y deu 24 trades e 33,3%. Na venda o esperado é X abaixo de Y (Y como teto)."],
+   ["“Abaixo de Y” / “Acima de Y”","Compara a média tocada (X) com outra média (Y) no momento do toque. Exemplo da tabela “Quem está por baixo de quem”: com X = MME 29 (5 min) e Y = MME 72 do 20R, X abaixo de Y deu 11 trades e 63,6% de acerto; X acima de Y deu 24 trades e 33,3%. Na venda o esperado é X abaixo de Y (Y como teto)."],
    ["Tijolos a favor","Quantos tijolos o preço anda a seu favor antes de o stop de 2 tijolos ser atingido. A seção 4 mostra a média e a % que chega a 1, 2, 3, 5 tijolos."]
   ];
   $("gGlossario").innerHTML=A.map(([t,d])=>`<div style="border:1px solid var(--line);border-radius:10px;padding:9px 11px"><b>${t}</b><div class="sub" style="color:var(--ink);margin-top:3px">${d}</div></div>`).join("");
@@ -1133,7 +1136,7 @@ function cardOp(titulo,c){
      <li>Espere a 1ª média do movimento ser tocada (as outras encostadas na mesma subida não contam).</li>
      ${passos}
      <li>${compra?"Compre":"Venda"} com ordem <b>limite no nível da média tocada</b>. Qual média? ${melhoresTxt(c)}</li>
-     <li>Stop de 2 tijolos contra e alvo de 5 tijolos a favor (2,5 × o stop): na semana do 23R são 230 / 575 pts; do 29R, 290 / 725; do 34R, 340 / 850.</li>
+     <li>Stop de 2 tijolos contra e alvo de 5 tijolos a favor (2,5 × o stop): na semana do 5 min são 230 / 575 pts; do 29R, 290 / 725; do 34R, 340 / 850.</li>
    </ol>
    ${tabMedias(c)}
    ${w?`<p style="margin:8px 0 2px"><b>Exemplo que ganhou:</b> ${trad(w)} → alvo de ${f0(5*w._z)} pts (+R$ ${f0(5*w._z*RS)}).</p>${printHtml(w)}`:""}
@@ -1185,7 +1188,7 @@ function cardOp(titulo,c){
 })();
 
 // ------------------------------------------------------------ semanas: tijolo, stop e alvo REAIS
-const semLab=k=>{const d=all.filter(r=>r.sem===k).map(r=>r.dia).sort(); if(!d.length) return k; const a=d[0], b=d[d.length-1]; return `${a.slice(8)}–${b.slice(8)}/${b.slice(5,7)} · ${zKey(k)/5}R`;};
+const semLab=k=>{const d=all.filter(r=>r.sem===k).map(r=>r.dia).sort(); if(!d.length) return k; const a=d[0], b=d[d.length-1]; return `${a.slice(8)}–${b.slice(8)}/${b.slice(5,7)}`;};
 (function(){
   const box=$("gSem"), sems=[...new Set(all.map(r=>r.sem))].sort();
   const linhas=sems.map(k=>{
@@ -1198,10 +1201,38 @@ const semLab=k=>{const d=all.filter(r=>r.sem===k).map(r=>r.dia).sort(); if(!d.le
   const tot=st(ev), totA=linhas.reduce((a,x)=>a+x.alvos,0), totS=linhas.reduce((a,x)=>a+x.stops,0);
   box.innerHTML=`<h2>Semanas analisadas: o tijolo, o stop e o alvo mudam toda semana</h2>
    <div class="sub">Em cada semana o Renko de 5 min tem um tamanho e, com ele, o stop (2 tijolos) e o alvo (5 tijolos = 2,5 × o stop) em pontos <b>reais</b>. Exemplo de leitura: na linha 23R o stop é 230 pts (−R$ 46) e o alvo 575 pts (+R$ 115); na de 34R, 340 pts (−R$ 68) e 850 pts (+R$ 170). As colunas <b>“foi ao alvo”</b> e <b>“foi ao stop”</b> contam os movimentos em que o preço chegou primeiro ao alvo ou ao stop. A linha ★ é a semana de maior expectativa em R (R = múltiplo do stop: +1 R rende o valor do stop por trade).</div>
-   <div class="scroll"><table><tr><th>Semana · Renko 5 min</th><th>tijolo (pts)</th><th>stop (pts)</th><th>alvo (pts)</th><th>perde / ganha (R$ por contrato)</th><th>movimentos</th><th>foi ao alvo</th><th>foi ao stop</th><th>exp. (pts reais)</th><th>exp. (R)</th><th>dias +</th><th>ticks</th></tr>
-   ${linhas.map(x=>`<tr class="${x===best?"best":""}"><td>${semLab(x.k)}${x===best?' <span class="tagbest">★ MELHOR</span>':""}</td><td>${f0(x.z)}</td><td>${f0(2*x.z)}</td><td>${f0(5*x.z)}</td><td>−R$ ${f0(2*x.z*RS)} / +R$ ${f0(5*x.z*RS)}</td><td>${x.n}</td><td>${x.alvos} (${pc(x.alvos/x.n)})</td><td>${x.stops} (${pc(x.stops/x.n)})</td><td class="${x.expPts>0?"pos":"neg"}">${sg(x.expPts)}</td><td class="${x.expR>0?"pos":"neg"}">${(x.expR>0?"+":"")+x.expR.toFixed(2).replace(".",",")} R</td><td>${x.s.pos}/${x.s.nd}</td><td>${x.sint?"aproximados (1 min)":"reais"}</td></tr>`).join("")}
-   <tr><td><b>Todas juntas</b></td><td>–</td><td>–</td><td>–</td><td>–</td><td>${tot.n}</td><td>${totA} (${pc(totA/tot.n)})</td><td>${totS} (${pc(totS/tot.n)})</td><td>–</td><td class="${tot.mu>0?"pos":"neg"}">${(tot.mu/230>0?"+":"")+(tot.mu/230).toFixed(2).replace(".",",")} R</td><td>${tot.pos}/${tot.nd}</td><td></td></tr></table></div>
+   <div class="scroll"><table><tr><th>Semana</th><th>Renko 5 min</th><th>tijolo (pts)</th><th>stop (pts)</th><th>alvo (pts)</th><th>perde / ganha (R$ por contrato)</th><th>movimentos</th><th>foi ao alvo</th><th>foi ao stop</th><th>exp. (pts reais)</th><th>exp. (R)</th><th>dias +</th><th>ticks</th></tr>
+   ${linhas.map(x=>`<tr class="${x===best?"best":""}"><td>${semLab(x.k)}${x===best?' <span class="tagbest">★ MELHOR</span>':""}</td><td>${zKey(x.k)/5}R</td><td>${f0(x.z)}</td><td>${f0(2*x.z)}</td><td>${f0(5*x.z)}</td><td>−R$ ${f0(2*x.z*RS)} / +R$ ${f0(5*x.z*RS)}</td><td>${x.n}</td><td>${x.alvos} (${pc(x.alvos/x.n)})</td><td>${x.stops} (${pc(x.stops/x.n)})</td><td class="${x.expPts>0?"pos":"neg"}">${sg(x.expPts)}</td><td class="${x.expR>0?"pos":"neg"}">${(x.expR>0?"+":"")+x.expR.toFixed(2).replace(".",",")} R</td><td>${x.s.pos}/${x.s.nd}</td><td>${x.sint?"aproximados (1 min)":"reais"}</td></tr>`).join("")}
+   <tr><td><b>Todas juntas</b></td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>${tot.n}</td><td>${totA} (${pc(totA/tot.n)})</td><td>${totS} (${pc(totS/tot.n)})</td><td>–</td><td class="${tot.mu>0?"pos":"neg"}">${(tot.mu/230>0?"+":"")+(tot.mu/230).toFixed(2).replace(".",",")} R</td><td>${tot.pos}/${tot.nd}</td><td></td></tr></table></div>
    <div class="note">Semanas marcadas “aproximados” usam o gráfico de 1 minuto (o Profit não guarda mais os ticks): os toques ficam menos precisos. Dias com gap de abertura enorme (mais de 60 tijolos, como 05/10 e 26/10) ficam fora, porque as médias ainda não alcançaram o preço.</div>`;
+})();
+
+// ------------------------------------------------------------ ranking das MEDIAS (as medias sao sempre as mesmas; o Renko muda)
+(function(){
+  const box=$("gRank"), meds=Object.keys(NOME);
+  const TIPO={E9:"Renko 5 min",E17:"Renko 5 min",E25:"Renko 5 min",E29:"Renko 5 min",E42:"Renko 5 min",E55:"Renko 5 min",R20_20:"Renko 20R",R20_72:"Renko 20R",R42_27:"Renko 15 min",R42_55:"Renko 15 min",R98_27:"Renko 60 min",R98_55:"Renko 60 min",VWAP_D:"do dia",VWAP_S:"da semana"};
+  const sems=[...new Set(ev.map(r=>r.sem))].sort();
+  const fR=x=>(x>0?"+":"")+(x/230).toFixed(2).replace(".",",")+" R";
+  const linhas=meds.map(m=>{
+    const rw=all.filter(r=>r.media===m), s=st(rw); if(!s.n) return null;
+    const p1=st(rw.filter(r=>r.cl_ordem===1)), pu=st(rw.filter(r=>r.cl_ultimo===1));
+    const v=st(rw.filter(r=>r.lado==="V")), c=st(rw.filter(r=>r.lado==="C"));
+    let bh=null; for(const h of [9,10,11,12,13]){const x=st(rw.filter(r=>hh(r)===h)); if(x.n>=5&&(!bh||x.mu>bh.s.mu)) bh={h,s:x};}
+    const rc=reach(rw), tv=rw.filter(r=>r.b_ok===1&&r.b_S2_T5===r.b_S2_T5), virada=rw.length?tv.reduce((a,r)=>a+r.b_S2_T5,0)/rw.length:0;
+    return {m,rw,s,p1,pu,v,c,bh,rc,virada,score:s.mu*s.n/(s.n+10)};
+  }).filter(Boolean).sort((a,b)=>b.score-a.score);
+  const eleg=linhas.filter(x=>x.s.n>=25&&x.s.mu>0&&x.s.sp>=Math.ceil(0.6*x.s.sn)), best=eleg[0]||linhas[0];
+  const lado=x=>{const a=x.v.n>=10?x.v.mu:-1e9, b=x.c.n>=10?x.c.mu:-1e9; if(a<=-1e9&&b<=-1e9) return "–"; return a>=b?`venda ${fR(x.v.mu)} (${x.v.n})`:`compra ${fR(x.c.mu)} (${x.c.n})`;};
+  const linhasHtml=linhas.map(x=>{const b=x===best; return `<tr class="${b?"best":""}"><td>${NOME[x.m]}${b?' <span class="tagbest">★ MELHOR</span>':""}</td><td>${TIPO[x.m]}</td><td>${x.s.n}</td><td>${pc(x.s.wr)}</td><td class="${x.s.mu>0?"pos":"neg"}">${fR(x.s.mu)}</td><td>${x.s.sp}/${x.s.sn}</td><td class="${x.p1.mu>0?"pos":"neg"}">${x.p1.n?fR(x.p1.mu)+" ("+x.p1.n+")":"–"}</td><td class="${x.pu.mu>0?"pos":"neg"}">${x.pu.n?fR(x.pu.mu)+" ("+x.pu.n+")":"–"}</td><td>${lado(x)}</td><td>${x.bh?x.bh.h+"h ("+fR(x.bh.s.mu)+")":"–"}</td><td>${f1(x.rc.av)}</td><td class="${x.virada>0?"pos":"neg"}">${fR(x.virada)}</td></tr>`;}).join("");
+  const cell=(m,k)=>{const x=st(all.filter(r=>r.media===m&&r.sem===k)); if(x.n<3) return `<td><span class="sub">${x.n?"n="+x.n:"–"}</span></td>`; return `<td style="background:${x.mu>0?"rgba(76,195,138,":"rgba(240,118,107,"}${Math.min(.65,Math.abs(x.mu)/450).toFixed(2)})" title="n=${x.n}">${(x.mu/230>0?"+":"")+(x.mu/230).toFixed(1).replace(".",",")}<br><span class="sub">n=${x.n}</span></td>`;};
+  const mapa=linhas.map(x=>`<tr><td>${NOME[x.m]}</td>${sems.map(k=>cell(x.m,k)).join("")}</tr>`).join("");
+  box.innerHTML=`<h2>Ranking das médias: qual média segura mais o preço</h2>
+   <div class="sub">As médias são sempre as mesmas; o Renko é que muda de semana para semana. Por isso esta análise é feita <b>por média</b>, juntando todas as semanas. Cada média é avaliada sozinha, em <b>todos</b> os toques dela (o que aconteceria se você operasse só aquela média); as colunas “1ª” e “última” separam os casos em que ela foi a primeira ou a última média tocada do movimento (quando várias são tocadas juntas). A expectativa é em <b>R</b> (1 R = o valor do stop da semana; stop = −1 R, alvo = +2,5 R; acertar 28,6% dos trades empata). Exemplo de leitura: “+0,30 R” = em média o trade ganha 30% do valor do stop (com stop de 340 pts, isso dá 102 pts). Ordenado pela expectativa já descontando amostra pequena; a ★ é a melhor média com 25+ trades e positiva em 60% das semanas.</div>
+   <div class="note" style="background:var(--posbg);color:var(--pos)"><b>★ Melhor média:</b> ${NOME[best.m]} (${TIPO[best.m]}): ${best.s.n} trades, ${pc(best.s.wr)} de acerto, ${fR(best.s.mu)} por trade, positiva em ${best.s.sp} de ${best.s.sn} semanas. Melhor lado: ${lado(best)}. Melhor horário: ${best.bh?best.bh.h+"h":"–"}.</div>
+   <div class="scroll"><table><tr><th>Média</th><th>de onde vem</th><th>trades</th><th>foi ao alvo</th><th>expectativa (todos os toques)</th><th>semanas +</th><th>quando é a 1ª média tocada</th><th>quando é a última tocada</th><th>melhor lado (n)</th><th>melhor horário</th><th>tijolos a favor</th><th>virada de box (por oportunidade)</th></tr>${linhasHtml}</table></div>
+   <h3 style="font-size:14px;margin:12px 0 2px">Consistência: a média funciona em todas as semanas?</h3>
+   <div class="sub">Cada célula é a expectativa da média na semana, em R (verde = ganhou, vermelho = perdeu; “n=” abaixo de 3 trades ficam sem cor). Uma média boa de verdade fica verde na maioria das colunas, não só em uma.</div>
+   <div class="scroll"><table><tr><th>Média</th>${sems.map(k=>`<th>${semLab(k)}</th>`).join("")}</tr>${mapa}</table></div>`;
 })();
 
 // ------------------------------------------------------------ qual media segura mais o preco, em qual horario
@@ -1274,9 +1305,9 @@ const semLab=k=>{const d=all.filter(r=>r.sem===k).map(r=>r.dia).sort(); if(!d.le
     ["Venda em média lenta, a partir das 10h (achado da 1ª semana)",r=>r.lado==="V"&&SLOW.has(r.media)&&hh(r)>=10],
     ["Venda em média lenta",r=>r.lado==="V"&&SLOW.has(r.media)],
     ["Venda com 4+ médias coladas (achado da 1ª semana)",r=>r.lado==="V"&&r.prox60>=4],
-    ["Venda na MME 42 (23R)",r=>r.lado==="V"&&r.media==="E42"],["Venda na MME 9 (23R)",r=>r.lado==="V"&&r.media==="E9"],["Venda na MME 29 (23R)",r=>r.lado==="V"&&r.media==="E29"]];
+    ["Venda na MME 42 (5 min)",r=>r.lado==="V"&&r.media==="E42"],["Venda na MME 9 (5 min)",r=>r.lado==="V"&&r.media==="E9"],["Venda na MME 29 (5 min)",r=>r.lado==="V"&&r.media==="E29"]];
   const cel=s=>s.n?`<td>${s.n}</td><td>${pc(s.wr)}</td><td class="${s.mu>0?"pos":"neg"}">${sg(s.mu)}</td>`:`<td>0</td><td>–</td><td>–</td>`;
-  const lab=k=>k.replace(" · "," (")+")";
+  const lab=k=>semLab(k);
   box.innerHTML=`<h2>3e. Teste em semana nova: o que se repetiu?</h2>
    <div class="sub">Cada regra é medida semana por semana (stop 2 × alvo 5 tijolos, pts equivalentes). As regras marcadas “achado da 1ª semana” foram escolhidas olhando só a semana de 23–27/11; as outras semanas são teste em dados que elas nunca viram. Exemplo de leitura: se uma regra tem exp. positiva na maioria das semanas, ela se repetiu; se cai muito na semana nova, era em boa parte sorte.</div>
    <div class="scroll"><table><tr><th rowspan="2">Regra</th>${sems.map(k=>`<th colspan="3">${lab(k)}</th>`).join("")}<th colspan="3">Juntas</th></tr>
@@ -1300,7 +1331,7 @@ const semLab=k=>{const d=all.filter(r=>r.sem===k).map(r=>r.dia).sort(); if(!d.le
     const veredito=!sM.n?"Sem toques suficientes.":
       `Como 1º toque do movimento na venda, a ${nm} teve ${sM.n} trades, ${pc(sM.wr)} de acerto e ${sg(sM.mu)} pts por trade${sM.n<10?" (poucos trades: pode ser sorte)":""}. `+
       (sMs.n?`Mas ela costuma ser tocada <b>depois</b> de outra média na mesma subida: nessas ${sMs.n} vendas (toque que não é o 1º do movimento) o acerto foi ${pc(sMs.wr)} e ${sg(sMs.mu)} pts por trade. Esses trades não são independentes do 1º toque, então ela funciona mais como <b>reforço/entrada alternativa</b> do que como entrada principal. `:"")+
-      (s42.n?`Para comparar, a MME 42 (23R) na venda: ${s42.n} trades, ${pc(s42.wr)}, ${sg(s42.mu)} pts. `:"")+
+      (s42.n?`Para comparar, a MME 42 (5 min) na venda: ${s42.n} trades, ${pc(s42.wr)}, ${sg(s42.mu)} pts. `:"")+
       (recBase.length&&recMais.length?`Acrescentando a ${nm} ao operacional recomendado (venda + média lenta + a partir das 10h): de ${recBase.length} trades, ${pc(st(recBase).wr)} e ${sg(st(recBase).mu)} pts para ${recMais.length} trades, ${pc(st(recMais).wr)} e ${sg(st(recMais).mu)} pts por trade — ${st(recMais).mu>=st(recBase).mu?"melhora ou mantém":"piora"} a expectativa.`:"");
     box.innerHTML=`<h2>3a. Comparar uma média: quanto a ${nm} é eficiente?</h2>
      <div class="sub">Escolha a média. Cada linha mostra n, acerto, expectativa (pts por trade, stop 230 / gain 575) e dias positivos. “1º toque” conta só o primeiro toque do movimento; “toque que não é o 1º” são os toques da mesma subida depois que outra média já foi tocada.</div>
