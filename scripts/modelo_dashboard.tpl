@@ -111,6 +111,8 @@ details p,details li{color:var(--mut)}
 
     <div class="card" id="gTopo"></div>
 
+    <div class="card" id="gOOS"></div>
+
     <div class="card" id="gConfl"></div>
 
     <div class="card" id="gGatilho"></div>
@@ -140,9 +142,9 @@ details p,details li{color:var(--mut)}
           <option value="D">D · C + depois das 10h (operacional proposto)</option>
           <option value="E">E · C + |MACD| entre 150 e 300</option>
           <option value="F">F · só |MACD| entre 150 e 300</option>
-          <option value="G">G · D + 42R a favor (preço abaixo das 2 médias na venda, acima na compra)</option>
-          <option value="H">H · só 42R a favor</option>
-          <option value="I">I · 42R a favor ou entre as médias (sem ir contra)</option>
+          <option value="G">G · D + 15 min a favor (preço abaixo das 2 médias na venda, acima na compra)</option>
+          <option value="H">H · só 15 min a favor</option>
+          <option value="I">I · 15 min a favor ou entre as médias (sem ir contra)</option>
         </select>
       </label>
       <label>Lado
@@ -170,10 +172,10 @@ details p,details li{color:var(--mut)}
       <li><b>O fechamento do tijolo atravessa 2 ou 3 médias</b> das 5 (17, 25, 29, 42, 55). Atravessar só 1 ou 4–5 perdeu.</li>
       <li><b>Somente depois das 10:00</b> (a primeira hora teve 14% de acerto).</li>
       <li>Stop de 2 tijolos (230 pts) e gain de 5 tijolos (575 pts), como você opera.</li>
-      <li><b>Contexto do 42R (15 min, médias azuis 27 e 55) — versão G:</b> preferir quando o preço está do lado a favor das duas médias (abaixo na venda, acima na compra). Entre as duas médias foi o pior caso da semana. Poucos trades: confirme em semanas novas.</li>
+      <li><b>Contexto do 15 min (15 min, médias azuis 27 e 55) — versão G:</b> preferir quando o preço está do lado a favor das duas médias (abaixo na venda, acima na compra). Entre as duas médias foi o pior caso da semana. Poucos trades: confirme em semanas novas.</li>
     </ul>
     <div class="row"><button id="btnOper" class="on">Aplicar operacional D (stop 2 / gain 5)</button>
-      <button id="btnOperG" class="on">Aplicar D + 42R a favor (G)</button>
+      <button id="btnOperG" class="on">Aplicar D + 15 min a favor (G)</button>
       <span class="sub" id="operResumo"></span></div>
     <div style="margin-top:10px"><img id="imgComo" alt="Print do Profit anotado mostrando como cada sinal é analisado" style="max-width:100%;border-radius:8px;border:1px solid var(--line)" src="https://raw.githubusercontent.com/PedroMateus1991/analise2026/main/imagens/como_analiso_2026-11-23.png" onerror="this.style.display='none'"></div>
   </div>
@@ -280,7 +282,7 @@ details p,details li{color:var(--mut)}
         <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="tqPrim" checked> só o 1º toque de cada movimento</label>
         <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="tqMacd"> MACD alinhado</label>
         <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="tqVwap"> nível a favor da VWAP diária</label>
-        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="tqC42"> preço a favor das médias do 42R</label>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="tqC42"> preço a favor das médias do 15 min</label>
         <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="tqIncl"> média inclinada a favor</label>
         <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="tqProx"> 2+ médias juntas (≤ 60 pts)</label>
       </div>
@@ -699,19 +701,21 @@ if(Object.keys(st.weeks).length) render(); else $("cardVeredito").innerHTML="<b>
 (function(){
 const MEDIAS=["E9","E17","E25","E29","E42","E55","R20_20","R20_72","R42_27","R42_55","R98_27","R98_55","VWAP_D","VWAP_S"];
 const NOME={E9:"MME 9 (23R)",E17:"MME 17 (23R)",E25:"MME 25 (23R)",E29:"MME 29 (23R)",E42:"MME 42 (23R)",E55:"MME 55 (23R)",
-  R20_20:"MME 20 do 20R",R20_72:"MME 72 do 20R (fúcsia/verde)",R42_27:"MME 27 do 42R (azul claro)",R42_55:"MME 55 do 42R (azul claro)",
-  R98_27:"MME 27 do 98R",R98_55:"MME 55 do 98R",VWAP_D:"VWAP diária",VWAP_S:"VWAP semanal"};
+  R20_20:"MME 20 do 20R",R20_72:"MME 72 do 20R (fúcsia/verde)",R42_27:"MME 27 do 15 min (azul claro)",R42_55:"MME 55 do 15 min (azul claro)",
+  R98_27:"MME 27 do 60 min",R98_55:"MME 55 do 60 min",VWAP_D:"VWAP diária",VWAP_S:"VWAP semanal"};
 const COR={E9:"#f472b6",E17:"#fb923c",E25:"#facc15",E29:"#a3e635",E42:"#34d399",E55:"#22d3ee",R20_20:"#818cf8",R20_72:"#e879f9",
   R42_27:"#60a5fa",R42_55:"#38bdf8",R98_27:"#c084fc",R98_55:"#a78bfa",VWAP_D:"#f43f5e",VWAP_S:"#94a3b8"};
 const Z=115, TEXT=new Set(["dia","hora","media","lado","hora_b","cluster","tipo"]);
 const tq={weeks:{},semana:null,entrada:"a",media:"",lado:"",hora:"",S:2,T:5,prim:true,macd:false,vwap:false,c42:false,incl:false,prox:false};
 let JAN=[], lista=[];
 const RAW="https://raw.githubusercontent.com/PedroMateus1991/analise2026/main/imagens/prints/";
-function parse(text){
+const ESCK=/^([abc]_S\d_T\d+|mfe|mae|base_res|dist_antes|g_\d+_\d+_(\d+|est)_\d+|g_\d+_\d+_dist)$/;
+const zKey=k=>{const m=(k||"").match(/(\d+)R$/);return m?5*+m[1]:115;};
+function parse(text,z){const esc=(z&&z!==115)?(x=>Math.round(x*115/z)):(x=>x);
   const L=(text||"").replace(/^﻿/,"").trim().split(/\r?\n/); if(L.length<2) return [];
   const h=L[0].split(";"), out=[];
   for(let i=1;i<L.length;i++){const p=L[i].split(";"),o={};
-    for(let j=0;j<h.length;j++){const k=h[j],v=p[j]===undefined?"":p[j];o[k]=TEXT.has(k)?v:(v===""?NaN:parseFloat(v.replace(",",".")));}
+    for(let j=0;j<h.length;j++){const k=h[j],v=p[j]===undefined?"":p[j];o[k]=TEXT.has(k)?v:(v===""?NaN:(ESCK.test(k)?esc(parseFloat(v.replace(",","."))):parseFloat(v.replace(",","."))));}
     out.push(o);}
   return out;
 }
@@ -719,7 +723,7 @@ const strip=t=>(t||"").replace(/^\/\*.*?\*\//,"")||"{}";
 try{
   const d=JSON.parse(strip(document.getElementById("toquesEmbutidos").textContent));
   for(const k of Object.keys(d)){
-    const ev=parse(d[k].csv); for(const r of ev){r.m30=r.hora.slice(0,2)+(parseInt(r.hora.slice(3,5),10)<30?":00":":30");}
+    const ev=parse(d[k].csv,zKey(k)); for(const r of ev){r.m30=r.hora.slice(0,2)+(parseInt(r.hora.slice(3,5),10)<30?":00":":30");}
     tq.weeks[k]={ev,graf:d[k].graf,rej:parse(d[k].rej)};
   }
 }catch(e){}
@@ -844,7 +848,7 @@ function abrir(r){
   const g=tq.weeks[tq.semana].graf[r.dia]; if(!g) return;
   const k=r.idx-1, n=g.t.length, k0=Math.max(0,k-28), k1=Math.min(n-1,k+48);
   const entB=tq.entrada==="b"&&r.entrada_b!==""&&!isNaN(r.entrada_b), e=entB?r.entrada_b:r.nivel;
-  const stopL=r.lado==="V"?e+tq.S*Z:e-tq.S*Z, gainL=r.lado==="V"?e-tq.T*Z:e+tq.T*Z;
+  const Zr=zKey(tq.semana), stopL=r.lado==="V"?e+tq.S*Zr:e-tq.S*Zr, gainL=r.lado==="V"?e-tq.T*Zr:e+tq.T*Zr;
   const nomes=[r.media].concat(["VWAP_D","E9","E25","E55","R42_27","R42_55"].filter(x=>x!==r.media));
   let mn=1e12,mx=-1e12;
   for(let i=k0;i<=k1;i++){mn=Math.min(mn,g.l[i]);mx=Math.max(mx,g.h[i]);}
@@ -864,8 +868,8 @@ function abrir(r){
   s+=`<circle cx="${xk}" cy="${Y(r.nivel)}" r="6" fill="none" stroke="${corE}" stroke-width="2.5"/><text x="${xk+9}" y="${Y(r.nivel)-8}" style="fill:${corE};font-weight:700">toque ${r.hora}</text>`;
   if(entB){const kb=g.t.findIndex(t=>t>=secOf(r.hora_b));if(kb>=k0&&kb<=k1){s+=`<circle cx="${X(kb)}" cy="${Y(e)}" r="6" fill="${corE}"/><text x="${X(kb)+9}" y="${Y(e)+16}" style="fill:${corE};font-weight:700">virada ${r.hora_b}</text>`;}}
   const xs=entB?xk:xk;
-  s+=`<line x1="${xs}" x2="${W-pr}" y1="${Y(stopL)}" y2="${Y(stopL)}" stroke="#ef4444" stroke-dasharray="5 4"/><text x="${W-pr-4}" y="${Y(stopL)-4}" text-anchor="end" style="fill:#ef4444">stop ${tq.S*Z} pts (${fmt0(stopL)})</text>`;
-  s+=`<line x1="${xs}" x2="${W-pr}" y1="${Y(gainL)}" y2="${Y(gainL)}" stroke="#22c55e" stroke-dasharray="5 4"/><text x="${W-pr-4}" y="${Y(gainL)-4}" text-anchor="end" style="fill:#22c55e">gain ${tq.T*Z} pts (${fmt0(gainL)})</text></svg>`;
+  s+=`<line x1="${xs}" x2="${W-pr}" y1="${Y(stopL)}" y2="${Y(stopL)}" stroke="#ef4444" stroke-dasharray="5 4"/><text x="${W-pr-4}" y="${Y(stopL)-4}" text-anchor="end" style="fill:#ef4444">stop ${tq.S*Zr} pts (${fmt0(stopL)})</text>`;
+  s+=`<line x1="${xs}" x2="${W-pr}" y1="${Y(gainL)}" y2="${Y(gainL)}" stroke="#22c55e" stroke-dasharray="5 4"/><text x="${W-pr-4}" y="${Y(gainL)-4}" text-anchor="end" style="fill:#22c55e">gain ${tq.T*Zr} pts (${fmt0(gainL)})</text></svg>`;
   $q("tqModalTit").textContent=`${r.dia.slice(8)}/${r.dia.slice(5,7)} ${r.hora} · ${NOME[r.media]} · ${r.lado==="V"?"venda":"compra"} · ${tag(r)} (${fmt0(res(r))} pts)`;
   $q("tqGraf").innerHTML=s+`<div class="legend">`+nomes.map(nm=>`<span style="color:${COR[nm]}">━</span> ${NOME[nm]} (${g.med[nm][k]==null?"—":fmt0(g.med[nm][k])})`).join(" &nbsp; ")+`</div>`;
   $q("tqGrafNota").innerHTML=`Tijolos de 115 pts (azul = alta, amarelo = baixa, esmaecido = tijolo de gap de abertura). As linhas são as médias no nível em que estavam quando o tijolo se formou. Entrada ${entB?"na virada":"no toque (ordem limite no nível da média)"}; stop e gain medidos a partir dela. Tijolo nº ${r.idx} do dia. Confira no seu Profit pelo horário.`;
@@ -908,20 +912,22 @@ const $=id=>document.getElementById(id);
 const Z=115, RS=0.2;
 const TEXTG=new Set(["dia","hora","media","lado","hora_b","cluster","tipo"]);
 const NOME={E9:"MME 9 (23R)",E17:"MME 17 (23R)",E25:"MME 25 (23R)",E29:"MME 29 (23R)",E42:"MME 42 (23R)",E55:"MME 55 (23R)",
-  R20_20:"MME 20 do 20R",R20_72:"MME 72 do 20R (fúcsia/verde)",R42_27:"MME 27 do 42R (azul claro)",R42_55:"MME 55 do 42R (azul claro)",
-  R98_27:"MME 27 do 98R",R98_55:"MME 55 do 98R",VWAP_D:"VWAP diária",VWAP_S:"VWAP semanal"};
+  R20_20:"MME 20 do 20R",R20_72:"MME 72 do 20R (fúcsia/verde)",R42_27:"MME 27 do 15 min (azul claro)",R42_55:"MME 55 do 15 min (azul claro)",
+  R98_27:"MME 27 do 60 min",R98_55:"MME 55 do 60 min",VWAP_D:"VWAP diária",VWAP_S:"VWAP semanal"};
 const RAW="https://raw.githubusercontent.com/PedroMateus1991/analise2026/main/imagens/prints/";
 const strip=t=>(t||"").replace(/^\/\*.*?\*\//,"")||"{}";
-function parse(text){
+const ESCK=/^([abc]_S\d_T\d+|mfe|mae|base_res|dist_antes|g_\d+_\d+_(\d+|est)_\d+|g_\d+_\d+_dist)$/;
+const zKey=k=>{const m=(k||"").match(/(\d+)R$/);return m?5*+m[1]:115;};
+function parse(text,z){const esc=(z&&z!==115)?(x=>Math.round(x*115/z)):(x=>x);
   const L=(text||"").replace(/^﻿/,"").trim().split(/\r?\n/); if(L.length<2) return [];
   const h=L[0].split(";"), out=[];
   for(let i=1;i<L.length;i++){const p=L[i].split(";"),o={};
-    for(let j=0;j<h.length;j++){const k=h[j],v=p[j]===undefined?"":p[j];o[k]=(TEXTG.has(k)||k.endsWith("_hora"))?v:(v===""?NaN:parseFloat(v.replace(",",".")));}
+    for(let j=0;j<h.length;j++){const k=h[j],v=p[j]===undefined?"":p[j];o[k]=(TEXTG.has(k)||k.endsWith("_hora"))?v:(v===""?NaN:(ESCK.test(k)?esc(parseFloat(v.replace(",","."))):parseFloat(v.replace(",","."))));}
     out.push(o);}
   return out;
 }
 let all=[], MARC={};
-try{const d=JSON.parse(strip($("toquesEmbutidos").textContent)); for(const k of Object.keys(d)) all=all.concat(parse(d[k].csv));}catch(e){}
+try{const d=JSON.parse(strip($("toquesEmbutidos").textContent)); for(const k of Object.keys(d)) all=all.concat(parse(d[k].csv,zKey(k)).map(r=>{r.sem=k;return r;}));}catch(e){}
 try{MARC=JSON.parse(strip($("marcadosEmbutidos").textContent))||{};}catch(e){MARC={};}
 const ev=all.filter(r=>r.cl_ordem===1);
 if(!ev.length){$("abaGuia").style.display="none";$("viewGuia").hidden=true;$("viewScalp").hidden=false;$("abaScalp").classList.add("on");return;}
@@ -952,13 +958,13 @@ const SLOW=new Set(["E42","E55","R20_72","R42_27","R42_55","R98_27","R98_55","VW
 const hh=r=>parseInt(r.hora.slice(0,2),10);
 const G={
   lado:[["venda","toque vindo de baixo (você vende)",r=>r.lado==="V"],["compra","toque vindo de cima (você compra)",r=>r.lado==="C"]],
-  vel:[["média lenta","média lenta (MME 42/55 do 23R, MME 72 do 20R, MME 27/55 do 42R e do 98R, VWAP)",r=>SLOW.has(r.media)],["média rápida","média rápida (MME 9/17/25/29 do 23R, MME 20 do 20R)",r=>!SLOW.has(r.media)]],
+  vel:[["média lenta","média lenta (MME 42/55 do 23R, MME 72 do 20R, MME 27/55 do 15 min e do 60 min, VWAP)",r=>SLOW.has(r.media)],["média rápida","média rápida (MME 9/17/25/29 do 23R, MME 20 do 20R)",r=>!SLOW.has(r.media)]],
   hora:[["antes das 10h","antes das 10h",r=>hh(r)<10],["10h–11h","entre 10h e 11h",r=>hh(r)===10],["11h–12h","entre 11h e 12h",r=>hh(r)===11],["12h ou depois","a partir das 12h",r=>hh(r)>=12],["a partir das 10h","a partir das 10h",r=>hh(r)>=10]],
   conf:[["2+ médias juntas","2 ou mais outras médias/VWAP a até 60 pts do nível tocado",r=>r.prox60>=2],["4+ médias juntas","4 ou mais outras médias/VWAP a até 60 pts do nível tocado",r=>r.prox60>=4]],
   macd:[["MACD a favor","histograma do MACD a favor do trade (negativo na venda)",r=>r.hist_alin===1],["MACD contra","histograma do MACD contra o trade",r=>r.hist_alin===0]],
   vwap:[["nível a favor da VWAP","nível tocado do lado favorável da VWAP diária (venda: abaixo dela)",r=>r.vwap_d_alin===1],["nível contra a VWAP","nível tocado do lado contrário da VWAP diária (venda: acima dela)",r=>r.vwap_d_alin===0]],
-  c42:[["42R a favor","preço a favor das médias 27 e 55 do 42R",r=>r.ctx42===1]],
-  c98:[["98R a favor","preço a favor das médias 27 e 55 do 98R",r=>r.ctx98===1]],
+  c42:[["15 min a favor","preço a favor das médias 27 e 55 do 15 min",r=>r.ctx42===1]],
+  c98:[["60 min a favor","preço a favor das médias 27 e 55 do 60 min",r=>r.ctx98===1]],
   incl:[["média inclinada a favor","média inclinada a favor do trade",r=>r.incl_alin===1]],
   s4:[["scalp4 recente","sinal do scalp4 do mesmo lado nos últimos 5 tijolos",r=>r.scalp4===1]]
 };
@@ -1020,8 +1026,8 @@ const printHtml=r=>{const m=MARC[r.dia+" "+r.hora+" "+r.media]; if(!m) return ""
    ["Entrada no toque × virada de box","No toque: ordem limite exatamente no nível da média. Na virada de box: espera o primeiro tijolo a favor depois do toque e entra no fechamento dele (entra mais tarde, em preço pior, mas já com confirmação)."],
    ["Movimento independente","Várias médias costumam ser tocadas pela mesma subida (em menos de 5 min). Isso é UM trade, não três. Por isso o painel usa só o 1º toque de cada movimento; contar todos infla o resultado."],
    ["Confluência","Quantas outras médias/VWAPs estão a até 60 pts do nível tocado. Exemplo: “4+ juntas” = a média tocada está colada em pelo menos outras 4 linhas (zona mais forte de resistência/suporte)."],
-   ["Média lenta × rápida","Lentas: MME 42 e 55 do 23R, MME 72 do 20R, MME 27 e 55 do 42R e do 98R, VWAPs. Rápidas: MME 9, 17, 25, 29 do 23R e MME 20 do 20R."],
-   ["MACD / VWAP / 42R / inclinação a favor","MACD a favor: histograma negativo na venda (positivo na compra). VWAP a favor: nível tocado abaixo da VWAP diária na venda (acima na compra). 42R a favor: preço abaixo das médias 27 e 55 do 42R na venda. Inclinação a favor: a média desce na venda (sobe na compra)."],
+   ["Média lenta × rápida","Lentas: MME 42 e 55 do 23R, MME 72 do 20R, MME 27 e 55 do 15 min e do 60 min, VWAPs. Rápidas: MME 9, 17, 25, 29 do 23R e MME 20 do 20R."],
+   ["MACD / VWAP / 42R / inclinação a favor","MACD a favor: histograma negativo na venda (positivo na compra). VWAP a favor: nível tocado abaixo da VWAP diária na venda (acima na compra). 15 min a favor: preço abaixo das médias 27 e 55 do 15 min na venda. Inclinação a favor: a média desce na venda (sobe na compra)."],
    ["“Abaixo de Y” / “Acima de Y”","Compara a média tocada (X) com outra média (Y) no momento do toque. Exemplo da tabela “Quem está por baixo de quem”: com X = MME 29 (23R) e Y = MME 72 do 20R, X abaixo de Y deu 11 trades e 63,6% de acerto; X acima de Y deu 24 trades e 33,3%. Na venda o esperado é X abaixo de Y (Y como teto)."],
    ["Tijolos a favor","Quantos tijolos o preço anda a seu favor antes de o stop de 2 tijolos ser atingido. A seção 4 mostra a média e a % que chega a 1, 2, 3, 5 tijolos."]
   ];
@@ -1122,7 +1128,7 @@ function cardOp(titulo,c){
   const tb=`<div class="scroll"><table><tr><th>Médias coladas (≤ 60 pts)</th><th>Venda n</th><th>acerto</th><th>exp.</th><th>Compra n</th><th>acerto</th><th>exp.</th></tr>`+bins.map(([a,b,nm])=>
     `<tr><td>${nm}</td>${cell(st(ev.filter(r=>r.lado==="V"&&r.prox60>=a&&r.prox60<=b)))}${cell(st(ev.filter(r=>r.lado==="C"&&r.prox60>=a&&r.prox60<=b)))}</tr>`).join("")+`</table></div>`;
   $("gMelhor").innerHTML=`<h2>3. Melhor operacional e melhor confluência</h2>
-   <div class="sub">Como foi escolhido: o painel testou ${combos.length} combinações de até 3 filtros (lado, tipo de média, horário, médias coladas, MACD, VWAP, 42R, 98R, inclinação, scalp4) nos movimentos independentes e ordenou pela expectativa <b>conservadora</b> (média menos 1 erro-padrão), que pune amostra pequena. O operacional exige ≥ 20 trades e positivo em pelo menos 3 dias; a confluência exige ≥ 10 trades.</div>
+   <div class="sub">Como foi escolhido: o painel testou ${combos.length} combinações de até 3 filtros (lado, tipo de média, horário, médias coladas, MACD, VWAP, 15 min, 60 min, inclinação, scalp4) nos movimentos independentes e ordenou pela expectativa <b>conservadora</b> (média menos 1 erro-padrão), que pune amostra pequena. O operacional exige ≥ 20 trades e positivo em pelo menos 3 dias; a confluência exige ≥ 10 trades.</div>
    <div class="grid2" style="margin-top:10px">${cardOp("Operacional recomendado",melhor)}${cardOp("Melhor confluência",melhorConf)}</div>
    <h3 style="font-size:14px;margin:14px 0 2px">Quanto vale cada nível de confluência</h3>
    <div class="sub">Exemplo de leitura: na linha “4 ou mais juntas”, veja quantas vendas (n) tiveram pelo menos 4 outras linhas coladas no nível e qual foi o acerto.</div>${tb}
@@ -1155,6 +1161,24 @@ function cardOp(titulo,c){
    <tr><th>n</th><th>acerto</th><th>exp.</th><th>total</th><th>havia zona acima</th><th>executou</th><th>n</th><th>acerto</th><th>exp.</th><th>total</th><th>n</th><th>acerto</th><th>exp.</th><th>total</th></tr>
    ${grupos.map(([n,f])=>lin(n,f)).join("")}</table></div>
    <div class="note">Como ler: “exp.” é pts por trade (stop 230 / gain 575) e “total” é a soma de pontos. Se a regra realista tem exp. maior mas total menor, ela escolhe melhores entradas, porém perde trades que não executam. Resultados de 1 semana; o painel recalcula com mais semanas.</div>`;
+})();
+
+// ------------------------------------------------------------ teste fora da amostra: semana por semana
+(function(){
+  const box=$("gOOS"); const sems=[...new Set(ev.map(r=>r.sem))].sort(); if(sems.length<2){box.hidden=true;return;}
+  const R=[["Entrar em qualquer toque",r=>true],["Só venda",r=>r.lado==="V"],["Só compra",r=>r.lado==="C"],
+    ["Venda em média lenta, a partir das 10h (achado da 1ª semana)",r=>r.lado==="V"&&SLOW.has(r.media)&&hh(r)>=10],
+    ["Venda em média lenta",r=>r.lado==="V"&&SLOW.has(r.media)],
+    ["Venda com 4+ médias coladas (achado da 1ª semana)",r=>r.lado==="V"&&r.prox60>=4],
+    ["Venda na MME 42 (23R)",r=>r.lado==="V"&&r.media==="E42"],["Venda na MME 9 (23R)",r=>r.lado==="V"&&r.media==="E9"],["Venda na MME 29 (23R)",r=>r.lado==="V"&&r.media==="E29"]];
+  const cel=s=>s.n?`<td>${s.n}</td><td>${pc(s.wr)}</td><td class="${s.mu>0?"pos":"neg"}">${sg(s.mu)}</td>`:`<td>0</td><td>–</td><td>–</td>`;
+  const lab=k=>k.replace(" · "," (")+")";
+  box.innerHTML=`<h2>3e. Teste em semana nova: o que se repetiu?</h2>
+   <div class="sub">Cada regra é medida semana por semana (1º toque de cada movimento, stop 2 × gain 5 tijolos). As regras marcadas “achado da 1ª semana” foram escolhidas olhando a semana de 23–27/11; a semana de 16–19/11 é um teste em dados que elas nunca viram. Exemplo de leitura: se uma regra tem exp. positiva nas duas semanas, ela se repetiu; se cai muito na semana nova, era em boa parte sorte.</div>
+   <div class="scroll"><table><tr><th rowspan="2">Regra</th>${sems.map(k=>`<th colspan="3">${lab(k)}</th>`).join("")}<th colspan="3">Juntas</th></tr>
+   <tr>${sems.concat(["j"]).map(()=>"<th>n</th><th>acerto</th><th>exp.</th>").join("")}</tr>
+   ${R.map(([n,f])=>`<tr><td style="white-space:normal">${n}</td>${sems.map(k=>cel(st(ev.filter(r=>r.sem===k&&f(r))))).join("")}${cel(st(ev.filter(f)))}</tr>`).join("")}</table></div>
+   <div class="note">Semanas com tijolo diferente (24R = 120 pts) são convertidas para pts equivalentes ao 23R (tijolos × 115) para poderem ser somadas. 16–19/11 tem 4 dias (20/11 foi feriado).</div>`;
 })();
 
 // ------------------------------------------------------------ comparar uma media (padrao: MME 29)
@@ -1227,7 +1251,7 @@ function cardOp(titulo,c){
 
 // ------------------------------------------------------------ gatilho no Renko menor (15R / 20R)
 (function(){
-  let GT=[]; try{const d=JSON.parse(strip($("gatilhoEmbutido").textContent)); for(const k of Object.keys(d)) GT=GT.concat(parse(d[k]));}catch(e){}
+  let GT=[]; try{const d=JSON.parse(strip($("gatilhoEmbutido").textContent)); for(const k of Object.keys(d)) GT=GT.concat(parse(d[k],zKey(k)));}catch(e){}
   const box=$("gGatilho");
   if(!GT.length){box.hidden=true;return;}
   const GR={todos:["Todos os toques",r=>true],V:["Só venda",r=>r.lado==="V"],C:["Só compra",r=>r.lado==="C"],

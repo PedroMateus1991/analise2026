@@ -53,9 +53,13 @@ def resultado(ps, entrada, lado, stop_pts, gain_pts):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dias", required=True)
+    ap.add_argument("--ticks", type=int, default=23, help="Renko de 5 min da semana (ticks)")
     args = ap.parse_args()
+    global Z
+    Z = args.ticks * 5
+    esc = Z / 115.0  # stops e gains em pts equivalentes ao 23R (rotulos das colunas), escalados ao tijolo da semana
     dias = [d.strip() for d in args.dias.split(",")]
-    src = os.path.join(RAIZ, "semanas", f"toques_{dias[0]}_23R.csv")
+    src = os.path.join(RAIZ, "semanas", f"toques_{dias[0]}_{args.ticks}R.csv")
     with open(src, encoding="utf-8") as fh:
         ev = [r for r in csv.DictReader(fh, delimiter=";") if r["cl_ordem"] == "1"]
     cache = {}
@@ -104,13 +108,13 @@ def main():
                         linha[pref + "dist"] = int(dist)
                         fut = ps[jt:jend]
                         for s in STOPS:
-                            sp = max(dist, 1.0) if s == "est" else float(s)
+                            sp = max(dist, 1.0) if s == "est" else round(float(s) * esc / 5) * 5.0
                             for g in GAINS:
-                                linha[f"{pref}{s}_{g}"] = resultado(fut, entrada, lado, sp, g)
+                                linha[f"{pref}{s}_{g}"] = resultado(fut, entrada, lado, sp, round(g * esc / 5) * 5.0)
                 if vazio:
                     linha[pref + "hora"] = ""
         out.append(linha)
-    dst = os.path.join(RAIZ, "semanas", f"gatilho_{dias[0]}_23R.csv")
+    dst = os.path.join(RAIZ, "semanas", f"gatilho_{dias[0]}_{args.ticks}R.csv")
     with open(dst, "w", encoding="utf-8", newline="") as fh:
         wr = csv.writer(fh, delimiter=";")
         wr.writerow(cab + cols)

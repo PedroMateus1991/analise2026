@@ -47,8 +47,8 @@ def num(x, nd=1):
 
 
 # Contexto de Renkos maiores: medias exponenciais 27 e 55 do 42R (15 min) e do 98R (60 min).
-CTX_TICKS = (42, 98)
-CTX_TOL = {42: 250, 98: 300}  # faixa (pts) em que a posicao do preco e incerta (erro de calibracao)
+CTX_TICKS = (42, 98)  # pode ser trocado por --ctx (ex.: 43,107)
+CTX_TOL = {42: 250, 98: 300, 43: 250, 107: 300}  # faixa (pts) em que a posicao do preco e incerta (erro de calibracao)
 CTX_COLS = []
 for _n in CTX_TICKS:
     CTX_COLS += [f"h{_n}_27", f"h{_n}_55", f"dist{_n}_27", f"dist{_n}_55", f"pos{_n}", f"tend{_n}",
@@ -78,6 +78,7 @@ def contexto(ser, n, lado, dia, t, preco):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ticks", type=int, default=23)
+    ap.add_argument("--ctx", default="42,98", help="ticks dos Renkos de 15 min e 60 min (ex.: 43,107)")
     ap.add_argument("--aquecimento", default="2026-11-19", help="dia anterior, so para aquecer indicadores")
     ap.add_argument("--dias", required=True, help="dias da semana separados por virgula")
     ap.add_argument("--dados", default=os.path.join(AQUI, "..", "dados"))
@@ -196,7 +197,8 @@ def main():
     # series de contexto (42R e 98R): usam todos os dias de preco disponiveis antes da semana como historico
     hist_dias = sorted(nm[7:17] for nm in os.listdir(args.dados)
                        if nm.startswith("precos_") and nm.endswith(".csv") and nm[7:17] < dias[0])
-    series = {n: htf.Serie(hist_dias + dias, n, dados=args.dados) for n in CTX_TICKS}
+    act = dict(zip(CTX_TICKS, [int(x) for x in args.ctx.split(",")]))  # coluna h42/h98 = Renko de 15 min / 60 min da semana
+    series = {n: htf.Serie(hist_dias + dias, act[n], dados=args.dados) for n in CTX_TICKS}
 
     saida = args.saida or os.path.join(AQUI, "..", "semanas", f"semana_{dias[0]}_{args.ticks}R.csv")
     os.makedirs(os.path.dirname(saida), exist_ok=True)

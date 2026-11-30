@@ -26,7 +26,7 @@ html = html.replace("/*__DADOS__*/", blob)
 
 # retorno a media: toques (CSV), rejeicao (CSV) e graficos (JSON) de cada semana + indice das capturas do Profit
 toques = {}
-for caminho in sorted(glob.glob(os.path.join(RAIZ, "semanas", "toques_2*_23R.csv"))):
+for caminho in sorted(glob.glob(os.path.join(RAIZ, "semanas", "toques_2*_*R.csv"))):
     pref = os.path.basename(caminho)[len("toques_"):-len(".csv")]  # ex.: 2026-11-23_23R
     rej = os.path.join(RAIZ, "semanas", f"rejeicao_{pref}.csv")
     graf = os.path.join(RAIZ, "semanas", f"toques_graficos_{pref}.json")
@@ -53,7 +53,7 @@ if os.path.exists(mar):
         marcados = json.load(f)
 html = html.replace("/*__MARCADOS__*/", json.dumps(marcados, ensure_ascii=False).replace("</", "<" + chr(92) + "/"))
 gat = {}
-for caminho in sorted(glob.glob(os.path.join(RAIZ, "semanas", "gatilho_2*_23R.csv"))):
+for caminho in sorted(glob.glob(os.path.join(RAIZ, "semanas", "gatilho_2*_*R.csv"))):
     pref = os.path.basename(caminho)[len("gatilho_"):-len(".csv")]
     with open(caminho, encoding="utf-8") as f:
         gat[pref.replace("_", " · ")] = f.read()

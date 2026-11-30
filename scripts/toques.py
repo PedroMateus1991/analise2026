@@ -141,12 +141,27 @@ def main():
     ap.add_argument("--dados", default=os.path.join(AQUI, "..", "dados"))
     ap.add_argument("--semana_csv", default=None, help="CSV do gerar_semana (sinais do scalp4)")
     ap.add_argument("--saida", default=os.path.join(AQUI, "..", "semanas"))
+    ap.add_argument("--ticks", type=int, default=23, help="Renko de 5 min da semana (ticks)")
+    ap.add_argument("--r15", type=int, default=42, help="Renko de 15 min (ticks)")
+    ap.add_argument("--r60", type=int, default=98, help="Renko de 60 min (ticks)")
+    ap.add_argument("--g15", type=int, default=None, help="deslocamento da grade do 15 min (pts)")
+    ap.add_argument("--g60", type=int, default=None, help="deslocamento da grade do 60 min (pts)")
     args = ap.parse_args()
+    global Z, DMIN, MEDIAS, NOMES
+    Z = args.ticks * 5
+    DMIN = Z
+    import htf
+    g15 = args.g15 if args.g15 is not None else htf.GRADE.get(args.r15, 0)
+    g60 = args.g60 if args.g60 is not None else htf.GRADE.get(args.r60, 0)
+    MEDIAS = [("E9", args.ticks, 9, 0), ("E17", args.ticks, 17, 0), ("E25", args.ticks, 25, 0), ("E29", args.ticks, 29, 0),
+              ("E42", args.ticks, 42, 0), ("E55", args.ticks, 55, 0), ("R20_20", 20, 20, 0), ("R20_72", 20, 72, 0),
+              ("R42_27", args.r15, 27, g15), ("R42_55", args.r15, 55, g15), ("R98_27", args.r60, 27, g60), ("R98_55", args.r60, 55, g60)]
+    NOMES = [m[0] for m in MEDIAS] + ["VWAP_D", "VWAP_S"]
     dias = [d.strip() for d in args.dias.split(",")]
     hist = sorted(nm[7:17] for nm in os.listdir(args.dados)
                   if nm.startswith("precos_") and nm.endswith(".csv") and nm[7:17] < dias[0])
     todos = hist + dias
-    semana_csv = args.semana_csv or os.path.join(args.saida, f"semana_{dias[0]}_23R.csv")
+    semana_csv = args.semana_csv or os.path.join(args.saida, f"semana_{dias[0]}_{args.ticks}R.csv")
 
     # ---------- series de tijolos e medias (continuas entre os dias)
     tamanhos = {}  # ticks -> (periodos, desloca)
@@ -174,8 +189,8 @@ def main():
                 S[tk]["ema"].append([estado[tk][p] for p in periodos])
             if tb:
                 prev[tk] = tb[-1][2]
-            if tk == 23:
-                B23[d] = dict(tb=tb, ngap=ngap, base=len(S[23]["t"]) - len(tb))
+            if tk == Z // 5:
+                B23[d] = dict(tb=tb, ngap=ngap, base=len(S[Z // 5]["t"]) - len(tb))
         print("  dia", d, "ok", flush=True)
 
     for tk in S:
@@ -184,8 +199,8 @@ def main():
         S[tk]["c"] = np.array(S[tk]["c"], dtype=np.float64)
     # MACD (89,21,42) sobre os fechamentos 23R (continuo)
     L = C = sg = None
-    hist_macd = np.zeros(len(S[23]["c"]))
-    for i, c in enumerate(S[23]["c"]):
+    hist_macd = np.zeros(len(S[Z // 5]["c"]))
+    for i, c in enumerate(S[Z // 5]["c"]):
         L = c if L is None else L + a(89) * (c - L)
         C = c if C is None else C + a(21) * (c - C)
         m = C - L
@@ -383,7 +398,7 @@ def main():
             e["cluster_n"] = len(g["itens"])
             e["cl_ordem"] = ordem
     os.makedirs(args.saida, exist_ok=True)
-    pref = f"{dias[0]}_23R"
+    pref = f"{dias[0]}_{args.ticks}R"
     cols = list(eventos[0].keys())
     with open(os.path.join(args.saida, f"toques_{pref}.csv"), "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, delimiter=";")

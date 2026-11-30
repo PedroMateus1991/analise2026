@@ -52,6 +52,14 @@ Glossário com exemplos reais, desenhos explicativos, o melhor operacional e a m
 
 `toques.py` grava `c_nivel`, `c_fill` e `c_S*_T*`: ordem limite na media mais alta (venda) ou mais baixa (compra) a ate 1 tijolo do nivel tocado, executada so se o preco chegar la em 30 min sem se afastar 2 tijolos. A aba Guia compara essa regra realista com a escolha com antevisao (secao 3d) e traz um comparador de media, padrao MME 29 (secao 3a).
 
+## Semana com outros Renkos (ex.: 16-19/11 com 24R / 43R / 107R)
+
+1. Exportar do Profit: Trade de cada dia da semana (um por vez) e o 1 Minuto do periodo (VWAP) mais as 2 semanas anteriores (aquecimento). O Profit so guarda ticks dos ultimos dias; para dias antigos use `python -I scripts/sintetizar_precos.py --csv <1min.csv> --so_se_faltar` (ticks aproximados, listados em `dados/SINTETICOS.txt`).
+2. `python -I scripts/gerar_semana.py --ticks 24 --ctx 43,107 --aquecimento <dia anterior> --dias <d1,...>`
+3. `python -I scripts/toques.py --ticks 24 --r15 43 --r60 107 --dias <d1,...>` e `python -I scripts/gatilho.py --ticks 24 --dias <d1,...>`
+4. `python -I scripts/gerar_dashboard.py`. O dashboard converte semanas com outro tijolo para pts equivalentes ao 23R (tijolos x 115) para somar as semanas.
+5. Calibracao da grade do 15 min e do 60 min (`htf.GRADE`): comparar com a legenda do Profit no fim de um dia (43R: +98, 107R: -40).
+
 ## Limitações
 
 - O histograma do MACD calculado difere cerca de 47 pts do Profit.

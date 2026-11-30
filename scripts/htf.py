@@ -17,7 +17,8 @@ DADOS = os.path.join(AQUI, "..", "dados")
 PONTOS_POR_TICK = 5
 # Deslocamento (pts) da grade em relacao ao primeiro preco do dia, calibrado contra a legenda do
 # Profit em 27/11/2026 (erro medio ~40 pts no 98R; no 42R os 3 primeiros pontos ficam a ~20 pts).
-GRADE = {42: -35, 98: -165}
+# 43R e 107R (semana 16-19/11): calibrados na legenda do Profit em 27/11 ([43R][27] erro ~6 pts; [107R][27] e [55] erro < 1 pt)
+GRADE = {42: -35, 98: -165, 43: 98, 107: -40}
 
 
 def a(n):
