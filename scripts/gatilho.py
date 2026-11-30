@@ -24,6 +24,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.normpath(os.path.join(AQUI, ".."))
 Z = 115
 RENKOS = {15: 75, 20: 100}
+# deslocamento da grade (pts) em relacao ao 1o preco do dia, calibrado na legenda do Profit (15R: MME 20 e 72 em 27/11, erro < 5 pts)
+GRADE = {15: 10, 20: 0}
 ESPERAS = (10, 30, 60)  # minutos
 STOPS = ("100", "150", "230", "est")
 GAINS = (345, 575, 805)
@@ -70,7 +72,8 @@ def main():
         ps = np.array([p for _, p in rows], float)
         br = {}
         for k, size in RENKOS.items():
-            b, _ = renko.build(rows, size)
+            rr = [(rows[0][0], rows[0][1] + GRADE[k])] + list(rows[1:]) if GRADE[k] else rows
+            b, _ = renko.build(rr, size)
             br[k] = [(seg(t), c, dr) for t, o, c, dr in b]
         cache[d] = (ts, ps, br)
     cab = ["dia", "hora", "media", "lado", "nivel", "base_res"]
